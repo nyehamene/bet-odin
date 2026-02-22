@@ -1,0 +1,28 @@
+# Binaries and build artifacts
+bin/
+build/
+odin_cache/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+ols.json
+.helix/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Dependencies
+/vendor
+
+# Logs
+*.log
+
+# Temp files
+*.tmp
+*.temp
+*.bin

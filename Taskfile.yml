@@ -1,0 +1,20 @@
+version: '3'
+
+tasks:
+  watch:
+    desc: Watch all .odin files and run the Odin package on change
+    silent: true
+    cmds:
+      - |
+        while true; do
+          find . -name "*.odin" | entr -d sh -c 'clear; odin run ./src -collection:src=src -debug -- build -f ./example/main.bet'
+        done
+
+  watch-test:
+    desc: Watch all .odin files and run the Odin package on change
+    silent: true
+    cmds:
+      - |
+        while true; do
+          find . -name "*.odin" | entr -d sh -c 'clear; odin test ./src -debug -collection:src=src'
+        done

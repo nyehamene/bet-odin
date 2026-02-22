@@ -1,0 +1,10 @@
+bet <command>
+
+A simple templating language for build UI components.
+
+command:
+   build           Generate UI components from templates
+   fmt             Format template files
+   languageserver  Start a language server
+   help            Show this message
+   version         Show version information

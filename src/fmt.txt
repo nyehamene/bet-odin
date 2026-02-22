@@ -1,0 +1,11 @@
+bet fmt <option>
+
+Format template files.
+
+PATH defaults to the current working directory if not specified
+when formatting a package or workspace.
+
+option:
+   -f --file      PATH    Format the given template file
+   -p --package   [PATH]  Format all the template files in a package
+   -w --workspace [PATH]  Format all the template files in a workspace

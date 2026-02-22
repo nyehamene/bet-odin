@@ -1,0 +1,23 @@
+bet build <option>
+
+Generate UI components from templates files.
+
+PATH defaults to the current directory if not specified
+when building a package or workspace.
+
+option:
+   -f --file      PATH    PATH is a file.
+   -p --package   [PATH]  PATH is a directory containing bet.mod
+   -w --workspace [PATH]  PATH is a directory containing bet.work
+
+example:
+   # Generate UI components from a single file
+   bet build -f example.bet
+
+   # Generate UI components from the files in a package
+   # folder must contain bet.mod
+   bet build -p folder
+
+   # Generate UI components from the packages in a workspace
+   # foo must contain bet.work
+   bet build -w folder
