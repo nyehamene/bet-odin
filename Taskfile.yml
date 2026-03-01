@@ -18,3 +18,9 @@ tasks:
         while true; do
           find . -name "*.odin" | entr -d sh -c 'clear; odin test ./src -debug -collection:src=src'
         done
+
+  build:
+    desc: create an executable
+    silent: true
+    cmds:
+      - odin build ./src -collection:src=src -out=bet
