@@ -1,0 +1,9 @@
+pkg  :: @import(".")
+html :: @import("html")
+
+p     :: html.p
+other :: pkg.other
+
+Foo :: component {
+  (p "foo section")
+}
