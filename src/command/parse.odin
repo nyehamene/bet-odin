@@ -2,10 +2,17 @@ package command
 
 import "core:fmt"
 
-parse_commandline_args :: proc(args: []string) -> (cmd: Command, ok: bool) {
+Error :: enum {
+	None,
+	No_Command,
+	Invalid_Command,
+	Missing_Command_Argument,
+}
+
+parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Error) {
 	if len(args) == 0 {
 		fmt.println("no command")
-		return cmd, false
+		return cmd, .No_Command
 	}
 
 	switch args[0] {
@@ -21,22 +28,22 @@ parse_commandline_args :: proc(args: []string) -> (cmd: Command, ok: bool) {
 		cmd = parse_language_server_command(args[1:]) or_return
 	case:
 		fmt.println("invalid command:", args[0])
-		return cmd, false
+		return cmd, .Invalid_Command
 	}
 
-	return cmd, true
+	return cmd, nil
 }
 
-parse_build_command :: proc(args: []string) -> (cmd: Build, ok: bool) {
+parse_build_command :: proc(args: []string) -> (cmd: Build, err: Error) {
 	if len(args) == 0 {
-		return cmd, false
+		return cmd, .Missing_Command_Argument
 	}
 
 	option: Option
 	switch args[0] {
 	case "-f", "--file":
 		if len(args) < 2 {
-			return cmd, false
+			return cmd, .Missing_Command_Argument
 		}
 		filename := args[1]
 		option = Option_File {
@@ -65,14 +72,14 @@ parse_build_command :: proc(args: []string) -> (cmd: Build, ok: bool) {
 	}
 
 	cmd = Build{option}
-	return cmd, true
+	return cmd, nil
 }
 
-parse_format_command :: proc(args: []string) -> (cmd: Format, ok: bool) {
+parse_format_command :: proc(args: []string) -> (cmd: Format, err: Error) {
 	return
 }
 
-parse_language_server_command :: proc(args: []string) -> (cmd: Language_Server, ok: bool) {
+parse_language_server_command :: proc(args: []string) -> (cmd: Language_Server, err: Error) {
 	return
 }
 

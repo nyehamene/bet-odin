@@ -8,7 +8,7 @@ import "core:os"
 import "core:strings"
 import "core:testing"
 
-import "src:command"
+import "./command"
 
 VERSION :: "0.0.1"
 
@@ -29,6 +29,7 @@ main :: proc() {
 			mem.tracking_allocator_destroy(&track)
 		}
 
+		// XXX: is there any value in tracking allocation on the temp allocator
 		track_temp: mem.Tracking_Allocator
 		mem.tracking_allocator_init(&track_temp, context.temp_allocator)
 		context.temp_allocator = mem.tracking_allocator(&track_temp)
@@ -44,45 +45,22 @@ main :: proc() {
 	}
 
 	stdout := os.to_writer(os.stdout)
+	defer io.destroy(stdout)
+
 	stderr := os.to_writer(os.stderr)
+	defer io.destroy(stderr)
+
 	args := os.args[1:]
 
-	logger := create_logger("bet.log")
-
-	if ok := run(stdout, stderr, args, logger); !ok {
+	if err := run(stdout, stderr, args); err != nil {
+		fmt.printfln("%s", err)
 		os.exit(1)
 	}
 }
 
-// create_logger returns a file logger name log_filename. It returns a console logger
-// if the log file could not be created/opened.
-create_logger :: proc(log_filename: string, temp: bool = false) -> log.Logger {
+run :: proc(stdout, stderr: io.Writer, args: []string) -> Error {
 
-	temp_logger: if temp {
-		log_file_dir := os.temp_directory(context.temp_allocator) or_break temp_logger
-		log_file := os.create_temp_file(log_file_dir, log_filename, {.Write, .Create}) or_break temp_logger
-		logger := log.create_file_logger(log_file)
-		return logger
-	}
-
-	log_file, err := os.open(log_filename, {.Write, .Create})
-	if err != nil {
-		fmt.println("failed create log file. Using console logger instead.")
-		logger := log.create_console_logger()
-		return logger
-	}
-
-	logger := log.create_file_logger(log_file)
-	return logger
-}
-
-run :: proc(stdout, stderr: io.Writer, args: []string, logger: log.Logger) -> bool {
-
-	arg, args_ok := command.parse_commandline_args(args)
-	if !args_ok {
-		io.write_string(stderr, usage_text)
-		return false
-	}
+	arg := command.parse_commandline_args(args) or_return
 
 	switch cmd in arg {
 	case command.Help:
@@ -94,11 +72,13 @@ run :: proc(stdout, stderr: io.Writer, args: []string, logger: log.Logger) -> bo
 	case command.Build:
 		switch opt in cmd.option {
 		case command.Option_File:
-			fmt.wprintfln(stdout, "build file: %s", opt.name)
+			build_file(stdout, stderr, opt) or_return
+
 		case command.Option_Package:
-			fmt.wprintfln(stdout, "build package: %s", opt.path)
+			build_package(stdout, stderr, opt) or_return
+
 		case command.Option_Workspace:
-			fmt.wprintfln(stdout, "build workspace: %s", opt.path)
+			build_workspace(stdout, stderr, opt) or_return
 		}
 
 	case command.Format:
@@ -114,27 +94,40 @@ run :: proc(stdout, stderr: io.Writer, args: []string, logger: log.Logger) -> bo
 	case command.Language_Server:
 
 	}
-	return false
+	return nil
 }
 
 @(test)
 run_test :: proc(t: ^testing.T) {
 	Test_Case :: struct {
-		name:       string,
-		expected:   string,
-		want_error: bool,
-		args:       []string,
+		name:            string,
+		expected_stdout: string,
+		expected_stderr: string,
+		expect_error:    bool,
+		args:            []string,
 	}
 
+	// odinfmt: disable
 	test_cases := []Test_Case {
-		{name = "version", args = []string{"version"}, expected = "Bet " + VERSION + "\n"},
-		{name = "help", args = []string{"help"}, expected = usage_text},
+		{
+			name = "version",
+			args = {"version"},
+			expected_stdout = "Bet " + VERSION + "\n"
+		},
+		{
+			name = "help",
+			args = {"help"},
+			expected_stdout = usage_text
+		},
+		{
+			name = "build ../example/main.bet",
+			args = { "build", "--file", "example/main.bet" },
+		},
 	}
+	// odinfmt: enable
 
 	allocator := context.allocator
 	context.allocator = context.temp_allocator
-
-	logger := create_logger("bet-test.log", temp = true)
 
 	for test_case in test_cases {
 
@@ -151,15 +144,18 @@ run_test :: proc(t: ^testing.T) {
 
 		args := test_case.args
 
-		run_ok := run(stdout, stderr, args, logger)
+		run_err := run(stdout, stderr, args)
 
-		if test_case.want_error {
-			testing.expect_value(t, run_ok, false)
+		if test_case.expect_error {
+			testing.expect(t, run_err != nil, "build succeeded unexpectedly")
 			continue
 		}
 
-		got := strings.to_string(stdout_sb)
-		testing.expect_value(t, test_case.expected, got)
+		got_stdout := strings.to_string(stdout_sb)
+		testing.expect_value(t, got_stdout, test_case.expected_stdout)
+
+		got_stderr := strings.to_string(stderr_sb)
+		testing.expect_value(t, got_stderr, test_case.expected_stderr)
 	}
 }
 
