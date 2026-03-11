@@ -1,5 +1,0 @@
-work := @workspace()
-
-work.add_package(".")
-work.add_package("util/card")
-work.add_package("button")

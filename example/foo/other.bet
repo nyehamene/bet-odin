@@ -1,6 +1,0 @@
-html :: @require("html")
-div :: html.div
-
-Other :: component {
-    (div "other foo component")
-}
