@@ -121,6 +121,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 	case ';': token.kind = .Semicolon
 	case '|': token.kind = .Vertical_Bar
 
+	case '@': token.kind = .At
 	case '&': token.kind = .Ampersand
 	case '$': token.kind = .Dollar_Sign
 	case '~': token.kind = .Tilde
@@ -229,6 +230,12 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 		token.kind = .Ident
 		tokenizer_skip_idents(t)
 
+		if t.ch == '-' {
+			token.kind = .Ident_Dash
+			tokenizer_skip_idents(t, allow_dash=true)
+			break
+		}
+
 		ident := t.data[token.offset: t.offset]
 		for keyword in Token_Kind._keyword_start + Token_Kind(1) ..< Token_Kind._keyword_end {
 			if token_kind_string[keyword] == ident {
@@ -237,18 +244,10 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 			}
 		}
 
-	case '@':
-		if !is_alpha(t.ch) {
-			// invalid
-			break
-		}
-		token.kind = .Ident_At
-		tokenizer_skip_idents(t)
-
 	case '_':
 		token.kind = .Ident_Blank
 		if is_alpha_numeric(t.ch, allow_undercore = true) {
-			token.kind = .Invalid
+			token.kind = .Ident
 			tokenizer_skip_idents(t)
 		}
 
@@ -279,7 +278,6 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 	// automatic semicolon insertion
 	#partial switch token.kind {
 	case .Ident,
-	     .Ident_At,
 	     .Ident_Blank,
 	     .Ident_Dash,
 	     .Paren_Close,
@@ -319,7 +317,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 	case .Number, .Number_Bin, .Number_Hex, .Number_Oct, .Number_Real, .Size:
 		tokenizer_validate_number_literal(t, token, text)
 
-	case .Ident, .Ident_At, .Ident_Dash:
+	case .Ident, .Ident_Dash:
 		tokenizer_validate_ident(t, token, text)
 	}
 

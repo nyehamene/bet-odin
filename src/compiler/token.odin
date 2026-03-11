@@ -37,9 +37,10 @@ Token_Kind :: enum u8 {
 
 	Quo,
 
-	Ampersand, // &
+	Ampersand,   // &
+	At,          // @
 	Dollar_Sign, // $
-	Tilde, // ~
+	Tilde,       // ~
 
 	Greater_Than,
 	Greater_Than_Equal,
@@ -64,7 +65,6 @@ Token_Kind :: enum u8 {
 
 	// identifier
 	Ident,
-	Ident_At,
 	Ident_Blank,
 	Ident_Dash,
 
@@ -110,6 +110,7 @@ token_kind_string := [Token_Kind]string{
 	.Semicolon = ";",
 	.Vertical_Bar = "|",
 	.Quo = "/",
+	.At = "@",
 	.Ampersand = "&",
 	.Dollar_Sign = "$",
 	.Tilde = "~",
@@ -133,7 +134,6 @@ token_kind_string := [Token_Kind]string{
 	.String_Line_Template = "line string template literal",
 
 	.Ident = "identifier",
-	.Ident_At = "directive identfier",
 	.Ident_Blank = "blank identifier",
 	.Ident_Dash = "css custom property",
 

@@ -40,10 +40,16 @@ test_tokenizer_identifiers :: proc(t: ^testing.T) {
 	}
 
 	test_cases := []Test_Case {
-		Test_Case{expected = .Ident, data = "foo"},
-		Test_Case{expected = .Ident_At, data = "@foo"},
-		Test_Case{expected = .Ident_Dash, data = "--foo"},
 		Test_Case{expected = .Ident_Blank, data = "_"},
+		Test_Case{expected = .Ident, data = "foo"},
+		Test_Case{expected = .Ident, data = "__"},
+		Test_Case{expected = .Ident, data = "_foo"},
+		Test_Case{expected = .Ident_Dash, data = "foo-bar"},
+		Test_Case{expected = .Ident_Dash, data = "--foo"},
+		Test_Case{expected = .Ident_Dash, data = "--foo-bar"},
+		Test_Case{expected = .Ident_Dash, data = "--foo_bar"},
+		Test_Case{expected = .Ident_Dash, data = "--foo_bar-baz"},
+		Test_Case{expected = .Ident_Dash, data = "--_foo-bar"},
 	}
 
 	for test_case in test_cases {
