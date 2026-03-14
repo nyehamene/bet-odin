@@ -2,12 +2,14 @@ package compiler
 
 import "base:runtime"
 import "core:mem"
+import "core:mem/virtual"
 import "core:unicode/utf8"
 
 Tokenizer :: struct {
 	using pos:                Pos,
-	tokens:                   [dynamic]Token,
-	syntax_errors:            map[int][dynamic]Syntax_Error,
+	arena:                    virtual.Arena,
+	tokens:                   [dynamic]^Token,
+	syntax_errors:            [dynamic]^Syntax_Error,
 	data:                     string,
 	filename:                 string,
 	current_line_offset:      int,
@@ -21,9 +23,9 @@ Tokenizer_Flag :: enum {
 	Auto_Semicolon_Insertion,
 }
 
-tokenizer_scan :: proc(t: ^Tokenizer) -> Error {
+tokenizer_scan :: proc(t: ^Tokenizer, loc := #caller_location) -> Error {
 	for t.offset < len(t.data) {
-		token := tokenizer_get_token(t)
+		token := tokenizer_get_token(t, loc)
 		_ = append(&t.tokens, token) or_return
 	}
 	return nil
@@ -34,7 +36,7 @@ tokenizer_init :: proc(
 	filename, data: string,
 	allocator: mem.Allocator = context.allocator,
 	flags: bit_set[Tokenizer_Flag] = {.Auto_Semicolon_Insertion},
-) {
+) -> Error {
 	assert(t != nil, "tokenizer is nil")
 
 	line_count := 0
@@ -45,14 +47,18 @@ tokenizer_init :: proc(
 	}
 
 	token_count := line_count * 4
-	token_arr := make_dynamic_array_len_cap([dynamic]Token, 0, token_count, allocator)
+	token_arr := make_dynamic_array_len_cap([dynamic]^Token, 0, token_count, allocator)
 
 	auto_semicolon_insertion := false
 	if .Auto_Semicolon_Insertion in flags {
 		auto_semicolon_insertion = true
 	}
 
+	arena := virtual.Arena{}
+	virtual.arena_init_growing(&arena) or_return
+
 	t^ = Tokenizer {
+		arena = arena,
 		filename = filename,
 		tokens = token_arr,
 		data = data,
@@ -65,20 +71,18 @@ tokenizer_init :: proc(
 	if t.ch == utf8.RUNE_BOM {
 		tokenizer_next_rune(t)
 	}
+
+	return nil
 }
 
 tokenizer_destroy :: proc(t: ^Tokenizer) {
 	assert(t != nil, "tokenizer is nil")
-
-	for _, v in t.syntax_errors {
-		delete_dynamic_array(v)
-	}
-
-	delete_map(t.syntax_errors)
+	delete_dynamic_array(t.syntax_errors)
 	delete_dynamic_array(t.tokens)
+	virtual.arena_free_all(&t.arena)
 }
 
-tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
+tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> ^Token {
 
 	equal_either :: proc(ch, a, b: rune) -> bool {
 		if ch == a || ch == b {
@@ -87,8 +91,11 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 		return false
 	}
 
+	allocator := virtual.arena_allocator(&t.arena)
+
 	tokenizer_skip_whitespace(t)
 
+	token := new(Token, allocator, loc)
 	token.kind = .Invalid
 	token.pos = t.pos
 
@@ -132,7 +139,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 			// skip comment
 			for t.offset < len(t.data) {
 				if t.ch == '\n' {
-					return tokenizer_get_token(t)
+					return tokenizer_get_token(t, loc)
 				}
 				tokenizer_next_rune(t)
 			}
@@ -262,7 +269,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 
 	case utf8.RUNE_ERROR:
 		// illegal character
-		tokenizer_add_syntax_error_at_pos(t, token, token.pos, .Illegal_Char)
+		tokenizer_add_syntax_error_at_pos(t, token, token.pos, .Illegal_Char, loc)
 
 	case '\n':
 		token.kind = .Semicolon
@@ -270,7 +277,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer) -> (token: Token) {
 
 	case:
 		token.kind = .Invalid
-		tokenizer_add_syntax_error_at_pos(t, token, token.pos, .Invalid_Char)
+		tokenizer_add_syntax_error_at_pos(t, token, token.pos, .Invalid_Char, loc)
 	}
 	// odinfmt: enable
 

@@ -1,5 +1,6 @@
 package compiler
 
+import "core:mem/virtual"
 import "base:runtime"
 
 Error :: union #shared_nil {
@@ -23,23 +24,34 @@ Token_Error_Kind :: enum u8 {
 }
 
 Syntax_Error :: struct {
-	using pos: Pos,
-	error_pos: Pos,
-	kind: Token_Error_Kind,
-	text: string,
+	using start_pos: Pos,
+	end_pos:         Pos,
+	kind:            Token_Error_Kind,
+	text:            string,
 }
 
-tokenizer_add_syntax_error_at_pos :: proc(t: ^Tokenizer, token: Token, error_pos: Pos, kind: Token_Error_Kind) {
-	errors := t.syntax_errors[token.offset] or_else make_dynamic_array([dynamic]Syntax_Error)
-	text := token.text
-	pos := error_pos
-	pos.column = error_pos.column - token.pos.column
-	err := Syntax_Error{
-		pos = error_pos,
-		kind = kind,
-		text = text,
-		error_pos = pos,
+tokenizer_add_syntax_error_at_pos :: proc(
+	t: ^Tokenizer,
+	token: ^Token,
+	start_pos: Pos,
+	kind: Token_Error_Kind,
+	loc := #caller_location,
+) {
+	assert(t != nil)
+	assert(token != nil)
+
+	allocator := virtual.arena_allocator(&t.arena)
+
+	end_pos := start_pos
+	end_pos.column = start_pos.column - token.pos.column
+
+	err := new(Syntax_Error, allocator, loc)
+	err^ = Syntax_Error {
+		start_pos = start_pos,
+		kind      = kind,
+		text      = token.text,
+		end_pos   = end_pos,
 	}
-	append(&errors, err)
-	t.syntax_errors[token.offset] = errors
+	append(&t.syntax_errors, err)
 }
+
