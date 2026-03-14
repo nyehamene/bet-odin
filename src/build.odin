@@ -124,11 +124,7 @@ scan :: proc(b: ^Build, mod: ^Module, allocator: mem.Allocator = context.allocat
 	data := os.read_entire_file_from_path(mod.filename, allocator) or_return
 	t := &compiler.Tokenizer{}
 
-	arena := virtual.Arena{}
-	arena_allocator := virtual.arena_allocator(&arena)
-	defer virtual.arena_free_all(&arena)
-
-	compiler.tokenizer_init(t, mod.name, string(data), arena_allocator) or_return
+	compiler.tokenizer_init(t, mod.name, string(data)) or_return
 	defer compiler.tokenizer_destroy(t)
 
 	compiler.tokenizer_scan(t) or_return

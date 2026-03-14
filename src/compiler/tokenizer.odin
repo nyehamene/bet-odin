@@ -1,12 +1,12 @@
 package compiler
 
 import "base:runtime"
-import "core:mem"
+import "core:mem/virtual"
 import "core:unicode/utf8"
 
 Tokenizer :: struct {
 	using pos:                Pos,
-	arena_allocator:                runtime.Allocator,
+	arena:                    virtual.Arena,
 	tokens:                   [dynamic]^Token,
 	syntax_errors:            [dynamic]^Syntax_Error,
 	data:                     string,
@@ -33,8 +33,9 @@ tokenizer_scan :: proc(t: ^Tokenizer, loc := #caller_location) -> Error {
 tokenizer_init :: proc(
 	t: ^Tokenizer,
 	filename, data: string,
-	allocator: mem.Allocator = context.allocator,
 	flags: bit_set[Tokenizer_Flag] = {.Auto_Semicolon_Insertion},
+	allocator := context.allocator,
+	loc := #caller_location,
 ) -> Error {
 	assert(t != nil, "tokenizer is nil")
 
@@ -46,17 +47,21 @@ tokenizer_init :: proc(
 	}
 
 	token_count := line_count * 4
-	token_arr := make_dynamic_array_len_cap([dynamic]^Token, 0, token_count, allocator)
+	token_arr := make_dynamic_array_len_cap([dynamic]^Token, 0, token_count, allocator, loc)
+	syntax_errors := make_dynamic_array([dynamic]^Syntax_Error, allocator, loc)
 
 	auto_semicolon_insertion := false
 	if .Auto_Semicolon_Insertion in flags {
 		auto_semicolon_insertion = true
 	}
 
+	arena := virtual.Arena{}
+
 	t^ = Tokenizer {
-		arena_allocator = allocator,
+		arena = arena,
 		filename = filename,
 		tokens = token_arr,
+		syntax_errors = syntax_errors,
 		data = data,
 		pos = Pos{line = 1},
 		auto_semicolon_insertion = auto_semicolon_insertion,
@@ -71,10 +76,11 @@ tokenizer_init :: proc(
 	return nil
 }
 
-tokenizer_destroy :: proc(t: ^Tokenizer) {
+tokenizer_destroy :: proc(t: ^Tokenizer, loc := #caller_location) {
 	assert(t != nil)
-	delete_dynamic_array(t.syntax_errors)
-	delete_dynamic_array(t.tokens)
+	delete_dynamic_array(t.syntax_errors, loc)
+	delete_dynamic_array(t.tokens, loc)
+	virtual.arena_free_all(&t.arena, loc)
 }
 
 tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> ^Token {
@@ -86,7 +92,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> ^Token {
 		return false
 	}
 
-	allocator := t.arena_allocator
+	allocator := virtual.arena_allocator(&t.arena)
 	tokenizer_skip_whitespace(t)
 
 	token := new(Token, allocator, loc)
