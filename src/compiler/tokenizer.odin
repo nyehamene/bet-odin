@@ -2,12 +2,11 @@ package compiler
 
 import "base:runtime"
 import "core:mem"
-import "core:mem/virtual"
 import "core:unicode/utf8"
 
 Tokenizer :: struct {
 	using pos:                Pos,
-	arena:                    virtual.Arena,
+	arena_allocator:                runtime.Allocator,
 	tokens:                   [dynamic]^Token,
 	syntax_errors:            [dynamic]^Syntax_Error,
 	data:                     string,
@@ -54,11 +53,8 @@ tokenizer_init :: proc(
 		auto_semicolon_insertion = true
 	}
 
-	arena := virtual.Arena{}
-	virtual.arena_init_growing(&arena) or_return
-
 	t^ = Tokenizer {
-		arena = arena,
+		arena_allocator = allocator,
 		filename = filename,
 		tokens = token_arr,
 		data = data,
@@ -76,10 +72,9 @@ tokenizer_init :: proc(
 }
 
 tokenizer_destroy :: proc(t: ^Tokenizer) {
-	assert(t != nil, "tokenizer is nil")
+	assert(t != nil)
 	delete_dynamic_array(t.syntax_errors)
 	delete_dynamic_array(t.tokens)
-	virtual.arena_free_all(&t.arena)
 }
 
 tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> ^Token {
@@ -91,8 +86,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> ^Token {
 		return false
 	}
 
-	allocator := virtual.arena_allocator(&t.arena)
-
+	allocator := t.arena_allocator
 	tokenizer_skip_whitespace(t)
 
 	token := new(Token, allocator, loc)

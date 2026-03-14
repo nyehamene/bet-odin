@@ -1,6 +1,5 @@
 package compiler
 
-import "core:mem/virtual"
 import "base:runtime"
 
 Error :: union #shared_nil {
@@ -40,7 +39,7 @@ tokenizer_add_syntax_error_at_pos :: proc(
 	assert(t != nil)
 	assert(token != nil)
 
-	allocator := virtual.arena_allocator(&t.arena)
+	allocator := t.arena_allocator
 
 	end_pos := start_pos
 	end_pos.column = start_pos.column - token.pos.column
