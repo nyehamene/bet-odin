@@ -112,7 +112,7 @@ build :: proc(b: ^Build, allocator: mem.Allocator = context.allocator) -> Error 
 
 			log.debugf("building module: %s", mod.name)
 
-			scan(b, mod)
+			scan(b, mod) or_return
 		}
 	}
 
@@ -122,39 +122,38 @@ build :: proc(b: ^Build, allocator: mem.Allocator = context.allocator) -> Error 
 scan :: proc(b: ^Build, mod: ^Module, allocator: mem.Allocator = context.allocator) -> Error {
 	data := os.read_entire_file_from_path(mod.filename, allocator) or_return
 	t := &compiler.Tokenizer{}
-	compiler.tokenizer_init(t, mod.name, string(data))
+
+	compiler.tokenizer_init(t, mod.name, string(data)) or_return
 	defer compiler.tokenizer_destroy(t)
 
 	compiler.tokenizer_scan(t) or_return
 
 	// TODO(ME): remove
-	// for tok in t.tokens {
-	// 	fmt.wprintfln(
-	// 		b.stdout,
-	// 		"token: %s %02d:%02d -> %s",
-	// 		t.filename,
-	// 		tok.line,
-	// 		tok.column,
-	// 		tok.kind,
-	// 	)
-	// }
+	for tok in t.tokens {
+		fmt.wprintfln(
+			b.stdout,
+			"token: %s %02d:%02d -> %s",
+			t.filename,
+			tok.line,
+			tok.column,
+			tok.kind,
+		)
+	}
 
 	// TODO(ME): remove
-	for _, errors in t.syntax_errors {
-		for err in errors {
-			fmt.wprintfln(
-				b.stderr,
-				"error: %s in %s %d:%d -> %d - %d\n\t%s\n\tat index %d",
-				err.kind,
-				t.filename,
-				err.line,
-				err.column,
-				t.offset,
-				err.offset,
-				err.text,
-				err.error_pos.column
-			)
-		}
+	for err in t.syntax_errors {
+		fmt.wprintfln(
+			b.stderr,
+			"error: %s in %s %d:%d -> %d - %d\n\t%s\n\tat index %d",
+			err.kind,
+			t.filename,
+			err.line,
+			err.column,
+			t.offset,
+			err.offset,
+			err.text,
+			err.end_pos.column,
+		)
 	}
 
 	return nil
