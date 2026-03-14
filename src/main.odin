@@ -28,20 +28,6 @@ main :: proc() {
 			}
 			mem.tracking_allocator_destroy(&track)
 		}
-
-		// XXX: is there any value in tracking allocation on the temp allocator
-		track_temp: mem.Tracking_Allocator
-		mem.tracking_allocator_init(&track_temp, context.temp_allocator)
-		context.temp_allocator = mem.tracking_allocator(&track_temp)
-
-		defer {
-			if len(track.allocation_map) > 0 {
-				for _, entry in track.allocation_map {
-					fmt.eprintf("%v leaked %v bytes\n", entry.location, entry.size)
-				}
-			}
-			mem.tracking_allocator_destroy(&track)
-		}
 	}
 
 	stdout := os.to_writer(os.stdout)
