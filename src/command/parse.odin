@@ -1,9 +1,7 @@
 package command
 
-import "core:fmt"
-
 Error :: enum {
-	None,
+	None = 0,
 	No_Command,
 	Invalid_Command,
 	Missing_Command_Argument,
@@ -11,7 +9,6 @@ Error :: enum {
 
 parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Error) {
 	if len(args) == 0 {
-		fmt.println("no command")
 		return cmd, .No_Command
 	}
 
@@ -27,7 +24,6 @@ parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Error) {
 	case "languageserver":
 		cmd = parse_language_server_command(args[1:]) or_return
 	case:
-		fmt.println("invalid command:", args[0])
 		return cmd, .Invalid_Command
 	}
 
