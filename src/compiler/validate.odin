@@ -1,19 +1,28 @@
 package compiler
 
+import "core:mem/virtual"
 import "core:unicode/utf8"
 
 @(private)
-tokenizer_validate_string_line_literal :: proc(t: ^Tokenizer, token: Token, str: string) {
+tokenizer_validate_string_line_literal :: proc(
+	t: ^Tokenizer,
+	token: ^Token,
+	str: string,
+	loc := #caller_location,
+) {
+	assert(t != nil)
+	assert(token != nil)
+
 	pos := token.pos
 	s := str
 
 	if len(s) < 2 {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Delimiter)
+		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Delimiter, loc)
 		return
 	}
 	delim := s[0:2]
 	if delim != "\\\\" {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Delimiter)
+		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Delimiter, loc)
 		return
 	}
 
@@ -22,7 +31,10 @@ tokenizer_validate_string_line_literal :: proc(t: ^Tokenizer, token: Token, str:
 }
 
 @(private)
-tokenizer_validate_string_literal :: proc(t: ^Tokenizer, token: Token, str: string) {
+tokenizer_validate_string_literal :: proc(t: ^Tokenizer, token: ^Token, str: string) {
+	assert(t != nil)
+	assert(token != nil)
+
 	pos := token.pos
 
 	s := str
@@ -47,10 +59,13 @@ tokenizer_validate_string_literal :: proc(t: ^Tokenizer, token: Token, str: stri
 @(private = "file")
 tokenizer_validate_string_content :: proc(
 	t: ^Tokenizer,
-	token: Token,
+	token: ^Token,
 	str: string,
 	line: bool = false,
 ) {
+	assert(t != nil)
+	assert(token != nil)
+
 	pos := token.pos
 
 	s := str[0:]
@@ -148,8 +163,9 @@ tokenizer_validate_string_content :: proc(
 }
 
 @(private)
-tokenizer_validate_color_hex :: proc(t: ^Tokenizer, token: Token, hex: string) {
-	assert(len(hex) != 0, "hex literal is empty")
+tokenizer_validate_color_hex :: proc(t: ^Tokenizer, token: ^Token, hex: string) {
+	assert(len(hex) != 0)
+	assert(token != nil)
 
 	pos := token.pos
 
@@ -177,12 +193,16 @@ tokenizer_validate_color_hex :: proc(t: ^Tokenizer, token: Token, hex: string) {
 }
 
 @(private)
-tokenizer_validate_number_literal :: proc(t: ^Tokenizer, token: Token, num: string) {
+tokenizer_validate_number_literal :: proc(t: ^Tokenizer, token: ^Token, num: string) {
+	assert(t != nil)
+	assert(token != nil)
 	// TBD: implement validation
 }
 
 @(private)
-tokenizer_validate_ident :: proc(t: ^Tokenizer, token: Token, num: string) {
+tokenizer_validate_ident :: proc(t: ^Tokenizer, token: ^Token, num: string) {
+	assert(t != nil)
+	assert(token != nil)
 	// TBD: implement validation
 }
 
