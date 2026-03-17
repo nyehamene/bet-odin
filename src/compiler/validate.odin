@@ -1,28 +1,21 @@
 package compiler
 
-import "core:mem/virtual"
 import "core:unicode/utf8"
 
 @(private)
-tokenizer_validate_string_line_literal :: proc(
-	t: ^Tokenizer,
-	token: ^Token,
-	str: string,
-	loc := #caller_location,
-) {
+tokenizer_validate_string_line_literal :: proc(t: ^Tokenizer, token: Token, str: string) {
 	assert(t != nil)
-	assert(token != nil)
 
 	pos := token.pos
 	s := str
 
 	if len(s) < 2 {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Delimiter, loc)
+		error_syntax(t, pos, "invalid string delimiter")
 		return
 	}
 	delim := s[0:2]
 	if delim != "\\\\" {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Delimiter, loc)
+		error_syntax(t, pos, "invalid string delimiter")
 		return
 	}
 
@@ -31,25 +24,24 @@ tokenizer_validate_string_line_literal :: proc(
 }
 
 @(private)
-tokenizer_validate_string_literal :: proc(t: ^Tokenizer, token: ^Token, str: string) {
+tokenizer_validate_string_literal :: proc(t: ^Tokenizer, token: Token, str: string) {
 	assert(t != nil)
-	assert(token != nil)
 
 	pos := token.pos
 
 	s := str
 	if len(s) < 2 {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Unterminated_String)
+		error_syntax(t, pos, "unterminated string literal: %s", s)
 		return
 	}
 
 	quote := s[0]
 	if s[0] != s[len(s) - 1] {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Unterminated_String)
+		error_syntax(t, pos, "unterminated string literal: %s", s)
 	}
 
 	if quote != '"' {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Delimiter)
+		error_syntax(t, pos, "invalid string delimiter: %q", quote)
 	}
 
 	s = s[1:]
@@ -59,12 +51,11 @@ tokenizer_validate_string_literal :: proc(t: ^Tokenizer, token: ^Token, str: str
 @(private = "file")
 tokenizer_validate_string_content :: proc(
 	t: ^Tokenizer,
-	token: ^Token,
+	token: Token,
 	str: string,
 	line: bool = false,
 ) {
 	assert(t != nil)
-	assert(token != nil)
 
 	pos := token.pos
 
@@ -79,7 +70,7 @@ tokenizer_validate_string_content :: proc(
 			if i >= len(s) {
 				pos.column = token.column + i
 				pos.offset = token.offset + i
-				tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_Escape_Char)
+				error_syntax(t, pos, "invalid escape character")
 				break
 			}
 
@@ -93,7 +84,7 @@ tokenizer_validate_string_content :: proc(
 				} else {
 					pos.column = token.column + i
 					pos.offset = token.offset + i
-					tokenizer_add_syntax_error_at_pos(t, token, pos, .Orphan_Carriage_Return)
+					error_syntax(t, pos, "orphan carriage return")
 				}
 			case '\n':
 				i += 1
@@ -101,7 +92,7 @@ tokenizer_validate_string_content :: proc(
 				if i >= len(s) {
 					pos.column = token.column + i
 					pos.offset = token.offset + i
-					tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_Escape_Hex_Literal)
+					error_syntax(t, pos, "invalid escape character")
 					break
 				}
 				i += 1
@@ -109,7 +100,7 @@ tokenizer_validate_string_content :: proc(
 				if len(hex) < 4 {
 					pos.column = token.column + i
 					pos.offset = token.offset + i
-					tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_Escape_Hex_Literal)
+					error_syntax(t, pos, "invalid escape character")
 					i += len(hex)
 					break
 				}
@@ -118,27 +109,27 @@ tokenizer_validate_string_content :: proc(
 				i += 4
 
 				for j := 0; j < 4; j += 1 {
-					c2 := hex[j]
-					switch c2 {
+					c := hex[j]
+					switch c {
 					case '0' ..= '9', 'a' ..= 'z', 'A' ..= 'Z':
 					// Okay
 					case:
 						pos.column = token.column + i
 						pos.offset = token.offset + i
-						tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_Escape_Hex_Digit)
+						error_syntax(t, pos, "invalid escape character: %s", c)
 					}
 				}
 
 			case:
 				pos.column = token.column + i
 				pos.offset = token.offset + i
-				tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_Escape_Char)
+				error_syntax(t, pos, "invalid escape char: %s", s[i])
 			}
 
 		case c < ' ':
 			pos.column = token.column + i
 			pos.offset = token.offset + i
-			tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Char)
+			error_syntax(t, pos, "invalid string char: %s", c)
 
 		case c < utf8.RUNE_SELF:
 			i += 1
@@ -147,14 +138,14 @@ tokenizer_validate_string_content :: proc(
 			if !line && c == '"' {
 				pos.column = token.column + i
 				pos.offset = token.offset + i
-				tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Char)
+				error_syntax(t, pos, "invalid string char: %s", c)
 				break
 			}
 			r, width := utf8.decode_rune_in_string(s[i:])
 			if r == utf8.RUNE_ERROR && width == 1 {
 				pos.column = token.column + i
 				pos.offset = token.offset + i
-				tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_String_Char)
+				error_syntax(t, pos, "invalid string char")
 				break
 			}
 			i += width
@@ -163,21 +154,20 @@ tokenizer_validate_string_content :: proc(
 }
 
 @(private)
-tokenizer_validate_color_hex :: proc(t: ^Tokenizer, token: ^Token, hex: string) {
+tokenizer_validate_color_hex :: proc(t: ^Tokenizer, token: Token, hex: string) {
 	assert(len(hex) != 0)
-	assert(token != nil)
 
 	pos := token.pos
-
 	hash := hex[0]
+
 	if hash != '#' {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_Color_Hex_Delimiter)
+		error_syntax(t, pos, "invalid color hex delimiter")
 	}
 
 	// hex digits (without delimiter)
 	hex := hex[1:]
 	if len(hex) != 3 && len(hex) != 6 {
-		tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_Color_Hex_Digit_Width)
+		error_syntax(t, pos, "invalid color hex digit width")
 	}
 
 	for digit, i in hex {
@@ -187,22 +177,20 @@ tokenizer_validate_color_hex :: proc(t: ^Tokenizer, token: ^Token, hex: string) 
 		case:
 			pos.column = token.column + i
 			pos.offset = token.offset + i
-			tokenizer_add_syntax_error_at_pos(t, token, pos, .Invalid_Hex_Digit)
+			error_syntax(t, pos, "invalid hex digit")
 		}
 	}
 }
 
 @(private)
-tokenizer_validate_number_literal :: proc(t: ^Tokenizer, token: ^Token, num: string) {
+tokenizer_validate_number_literal :: proc(t: ^Tokenizer, token: Token, num: string) {
 	assert(t != nil)
-	assert(token != nil)
 	// TBD: implement validation
 }
 
 @(private)
-tokenizer_validate_ident :: proc(t: ^Tokenizer, token: ^Token, num: string) {
+tokenizer_validate_ident :: proc(t: ^Tokenizer, token: Token, num: string) {
 	assert(t != nil)
-	assert(token != nil)
 	// TBD: implement validation
 }
 

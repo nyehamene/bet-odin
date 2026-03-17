@@ -1,10 +1,11 @@
 package compiler
 
-import "core:mem/virtual"
 import "base:runtime"
+import "core:os"
 
 Error :: union #shared_nil {
 	runtime.Allocator_Error,
+	os.Error,
 }
 
 Token_Error_Kind :: enum u8 {
@@ -23,35 +24,10 @@ Token_Error_Kind :: enum u8 {
 	Orphan_Carriage_Return,
 }
 
-Syntax_Error :: struct {
-	using start_pos: Pos,
-	end_pos:         Pos,
-	kind:            Token_Error_Kind,
-	text:            string,
-}
-
-tokenizer_add_syntax_error_at_pos :: proc(
-	t: ^Tokenizer,
-	token: ^Token,
-	start_pos: Pos,
-	kind: Token_Error_Kind,
-	loc := #caller_location,
-) {
+error_syntax :: proc(t: ^Tokenizer, pos: Pos, format: string, args: ..any) {
 	assert(t != nil)
-	assert(token != nil)
-
-	allocator := virtual.arena_allocator(&t.arena)
-
-	end_pos := start_pos
-	end_pos.column = start_pos.column - token.pos.column
-
-	err := new(Syntax_Error, allocator, loc)
-	err^ = Syntax_Error {
-		start_pos = start_pos,
-		kind      = kind,
-		text      = token.text,
-		end_pos   = end_pos,
-	}
-	append(&t.syntax_errors, err)
+	assert(t.handle_error != nil)
+	t.handle_error(t.filename, pos, format, args)
+	t.error_count += 1
 }
 

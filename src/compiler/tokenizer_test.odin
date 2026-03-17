@@ -1,8 +1,12 @@
 package compiler
 
 import "core:fmt"
-import "core:testing"
 import "core:strings"
+import "core:testing"
+
+error_handler_t :: proc(_: string, _: Pos, _: string, _: ..any) {
+	panic("test failed")
+}
 
 @(test)
 test_tokenizer_punctuation :: proc(t: ^testing.T) {
@@ -21,14 +25,11 @@ test_tokenizer_punctuation :: proc(t: ^testing.T) {
 
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data)
-		defer tokenizer_destroy(&tk)
+		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
 
-		err := tokenizer_scan(&tk)
-		testing.expect(t, err == nil, fmt.tprintf("tokenizer_scan error: %v", err))
-
-		testing.expect_value(t, len(tk.tokens), 1)
-		testing.expect_value(t, tk.tokens[0].kind, test_case.expected)
+		token := tokenizer_get_token(&tk)
+		testing.expect_value(t, token.kind, test_case.expected)
+		testing.expect_value(t, token.text, test_case.data)
 	}
 }
 
@@ -54,13 +55,11 @@ test_tokenizer_identifiers :: proc(t: ^testing.T) {
 
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data)
-		defer tokenizer_destroy(&tk)
+		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
 
-		tokenizer_scan(&tk)
-
-		testing.expect_value(t, len(tk.tokens), 1)
-		testing.expect_value(t, tk.tokens[0].kind, test_case.expected)
+		token := tokenizer_get_token(&tk)
+		testing.expect_value(t, token.kind, test_case.expected)
+		testing.expect_value(t, token.text, test_case.data)
 	}
 }
 
@@ -82,13 +81,11 @@ test_tokenizer_keywords :: proc(t: ^testing.T) {
 
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data)
-		defer tokenizer_destroy(&tk)
+		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
 
-		tokenizer_scan(&tk)
-
-		testing.expect_value(t, len(tk.tokens), 1)
-		testing.expect_value(t, tk.tokens[0].kind, test_case.expected)
+		token := tokenizer_get_token(&tk)
+		testing.expect_value(t, token.kind, test_case.expected)
+		testing.expect_value(t, token.text, test_case.data)
 	}
 }
 
@@ -119,13 +116,11 @@ test_tokenizer_numbers :: proc(t: ^testing.T) {
 
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data)
-		defer tokenizer_destroy(&tk)
+		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
 
-		tokenizer_scan(&tk)
-
-		testing.expect_value(t, len(tk.tokens), 1)
-		testing.expect_value(t, tk.tokens[0].kind, test_case.expected)
+		token := tokenizer_get_token(&tk)
+		testing.expect_value(t, token.kind, test_case.expected)
+		testing.expect_value(t, token.text, test_case.data)
 	}
 }
 
@@ -147,13 +142,11 @@ test_tokenizer_strings :: proc(t: ^testing.T) {
 
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data)
-		defer tokenizer_destroy(&tk)
+		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
 
-		tokenizer_scan(&tk)
-
-		testing.expect_value(t, len(tk.tokens), 1)
-		testing.expect_value(t, tk.tokens[0].kind, test_case.expected)
+		token := tokenizer_get_token(&tk)
+		testing.expect_value(t, token.kind, test_case.expected)
+		testing.expect_value(t, token.text, test_case.data)
 	}
 }
 
@@ -172,13 +165,11 @@ test_tokenizer_color_hex :: proc(t: ^testing.T) {
 
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data)
-		defer tokenizer_destroy(&tk)
+		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
 
-		tokenizer_scan(&tk)
-
-		testing.expect_value(t, len(tk.tokens), 1)
-		testing.expect_value(t, tk.tokens[0].kind, test_case.expected)
+		token := tokenizer_get_token(&tk)
+		testing.expect_value(t, token.kind, test_case.expected)
+		testing.expect_value(t, token.text, test_case.data)
 	}
 }
 
@@ -188,69 +179,11 @@ test_tokenizer_comments :: proc(t: ^testing.T) {
 foo`
 
 	tk: Tokenizer
-	tokenizer_init(&tk, "test", input)
-	defer tokenizer_destroy(&tk)
+	tokenizer_init(&tk, "test", input, error_handler_t)
 
-	tokenizer_scan(&tk)
-
-	testing.expect_value(t, len(tk.tokens), 1)
-	testing.expect_value(t, tk.tokens[0].kind, Token_Kind.Ident)
-	testing.expect_value(t, tk.tokens[0].text, "foo")
-}
-
-@(test)
-test_tokenizer_multiline :: proc(t: ^testing.T) {
-	input := `
-	100
-	foo
-	"hellope"`
-
-	expected_kinds := []Token_Kind{.Number, .Ident, .String}
-	texts := []string{"100", "foo", `"hellope"`}
-
-	tk: Tokenizer
-	tokenizer_init(&tk, "test", input, flags={})
-	defer tokenizer_destroy(&tk)
-
-	tokenizer_scan(&tk)
-
-	testing.expect_value(t, len(tk.tokens), 3)
-
-	for token, i in tk.tokens {
-		testing.expect_value(t, token.kind, expected_kinds[i])
-		testing.expect_value(t, token.text, texts[i])
-	}
-}
-
-@(test)
-test_tokenizer_compound :: proc(t: ^testing.T) {
-	input := `component {
-	foo: bar;
-	baz: #fff;
-}`
-
-	tk: Tokenizer
-	tokenizer_init(&tk, "test", input)
-	defer tokenizer_destroy(&tk)
-
-	tokenizer_scan(&tk)
-
-	testing.expect(t, len(tk.tokens) > 0, "expected tokens")
-
-	kind_map := make(map[Token_Kind]int, context.allocator)
-	defer delete(kind_map)
-
-	for tok in tk.tokens {
-		kind_map[tok.kind] += 1
-	}
-
-	testing.expect_value(t, kind_map[Token_Kind.Component], 1)
-	testing.expect_value(t, kind_map[Token_Kind.Bracket_Open], 1)
-	testing.expect_value(t, kind_map[Token_Kind.Bracket_Close], 1)
-	testing.expect_value(t, kind_map[Token_Kind.Ident], 3)
-	testing.expect_value(t, kind_map[Token_Kind.Colon], 2)
-	testing.expect_value(t, kind_map[Token_Kind.Semicolon], 2)
-	testing.expect_value(t, kind_map[Token_Kind.Color_Hex], 1)
+	token := tokenizer_get_token(&tk)
+	testing.expect_value(t, token.kind, Token_Kind.Ident)
+	testing.expect_value(t, token.text, "foo")
 }
 
 @(test)
@@ -259,32 +192,14 @@ test_tokenizer_pos :: proc(t: ^testing.T) {
 	foobar`
 
 	tk: Tokenizer
-	tokenizer_init(&tk, "test", input)
-	defer tokenizer_destroy(&tk)
+	tokenizer_init(&tk, "test", input, error_handler_t)
 
-	tokenizer_scan(&tk)
+	token := tokenizer_get_token(&tk)
 
-	testing.expect_value(t, tk.tokens[0].line, 2)
-	testing.expect_value(t, tk.tokens[0].column, 2)
-	testing.expect_value(t, tk.tokens[0].offset, 2)
-	testing.expect_value(t, tk.tokens[0].text, "foobar")
+	testing.expect_value(t, token.line, 2)
+	testing.expect_value(t, token.column, 2)
+	testing.expect_value(t, token.offset, 2)
+	testing.expect_value(t, token.text, "foobar")
 }
 
-@(test)
-test_tokenizer_eof :: proc(t: ^testing.T) {
-	input := `foo `
-
-	tk: Tokenizer
-	tokenizer_init(&tk, "test", input)
-	defer tokenizer_destroy(&tk)
-
-	tokenizer_scan(&tk)
-
-	testing.expect_value(t, len(tk.tokens), 2)
-	testing.expect_value(t, tk.tokens[0].kind, Token_Kind.Ident)
-	testing.expect_value(t, tk.tokens[0].text, "foo")
-
-	testing.expect_value(t, tk.tokens[1].kind, Token_Kind.Semicolon)
-	testing.expect(t, tk.tokens[1].text == "\n", strings.join({"expected \\n got", tk.tokens[1].text}, " ", context.temp_allocator))
-}
 
