@@ -1,14 +1,14 @@
 package main
 
+import "core:mem/virtual"
 import "core:fmt"
 import "core:io"
-import "core:log"
 import "core:mem"
 import "core:os"
 import "core:strings"
 import "core:testing"
+import "./bet"
 
-import "./command"
 
 VERSION :: "0.0.1"
 
@@ -46,40 +46,37 @@ main :: proc() {
 
 run :: proc(stdout, stderr: io.Writer, args: []string) -> Error {
 
-	arg := command.parse_commandline_args(args) or_return
+	arg := parse_commandline_args(args) or_return
 
+	// odinfmt: disable
 	switch cmd in arg {
-	case command.Help:
-		fmt.wprint(stdout, usage_text)
+	case Help:    fmt.wprint(stdout, usage_text)
+	case Version: fmt.wprintfln(stdout, "Bet %s", VERSION)
 
-	case command.Version:
-		fmt.wprintfln(stdout, "Bet %s", VERSION)
+	case Build:
+		arena := virtual.Arena{}
+		w := &bet.Workspace{arena = arena}
+		b := &Build_Context{stdout = stdout, stderr = stderr, workspace = w}
+		defer virtual.arena_free_all(&arena)
 
-	case command.Build:
 		switch opt in cmd.option {
-		case command.Option_File:
-			build_file(stdout, stderr, opt) or_return
-
-		case command.Option_Package:
-			build_package(stdout, stderr, opt) or_return
-
-		case command.Option_Workspace:
-			build_workspace(stdout, stderr, opt) or_return
+		case Option_File:      build_file(b, opt) or_return
+		case Option_Package:   build_package(b, opt) or_return
+		case Option_Workspace: build_workspace(b, opt) or_return
 		}
 
-	case command.Format:
+	case Format:
 		switch opt in cmd.option {
-		case command.Option_File:
-			fmt.wprintfln(stdout, "format file: %s", opt.name)
-		case command.Option_Package:
-			fmt.wprintfln(stdout, "format package: %s", opt.path)
-		case command.Option_Workspace:
-			fmt.wprintfln(stdout, "format workspace: %s", opt.path)
+		case Option_File:      fmt.wprintfln(stdout, "format file: %s", opt.name)
+		case Option_Package:   fmt.wprintfln(stdout, "format package: %s", opt.path)
+		case Option_Workspace: fmt.wprintfln(stdout, "format workspace: %s", opt.path)
 		}
 
-	case command.Language_Server:
+	case Language_Server:
 
 	}
+	// odinfmt: enable
+
 	return nil
 }
 
@@ -115,22 +112,22 @@ run_test :: proc(t: ^testing.T) {
 	allocator := context.allocator
 	context.allocator = context.temp_allocator
 
+	stdout_sb := strings.builder_make_none()
+	defer strings.builder_destroy(&stdout_sb)
+
+	stderr_sb := strings.builder_make_none()
+	defer strings.builder_destroy(&stderr_sb)
+
 	for test_case in test_cases {
 
 		defer free_all(allocator)
-
-		stdout_sb := strings.builder_make_none()
-		defer strings.builder_destroy(&stdout_sb)
-
-		stderr_sb := strings.builder_make_none()
-		defer strings.builder_destroy(&stderr_sb)
+		defer strings.builder_reset(&stdout_sb)
+		defer strings.builder_reset(&stderr_sb)
 
 		stdout := strings.to_writer(&stdout_sb)
 		stderr := strings.to_writer(&stderr_sb)
 
-		args := test_case.args
-
-		run_err := run(stdout, stderr, args)
+		run_err := run(stdout, stderr, test_case.args)
 
 		if test_case.expect_error {
 			testing.expect(t, run_err != nil, "build succeeded unexpectedly")

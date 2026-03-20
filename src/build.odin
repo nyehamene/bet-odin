@@ -1,47 +1,30 @@
 package main
 
-import "core:mem/virtual"
 import "base:runtime"
 import "core:fmt"
 import "core:io"
 import "core:log"
-import "core:mem"
+import "core:mem/virtual"
 import "core:os"
 import "core:path/filepath"
 
-import "./command"
-import "./compiler"
+import "./bet"
 
-Build :: struct {
+Build_Context :: struct {
 	stdout, stderr: io.Writer,
-	workspace:      ^Workspace,
-}
-
-Workspace :: struct {
-	version:  string,
-	packages: [dynamic]^Package,
-}
-
-Package :: struct {
-	name:    string,
-	modules: [dynamic]^Module,
-}
-
-Module :: struct {
-	name:     string,
-	filename: string,
+	workspace:      ^bet.Workspace,
 }
 
 Error :: union #shared_nil {
+	Command_Error,
+	bet.Error,
 	runtime.Allocator_Error,
 	os.Error,
-	command.Error,
-	compiler.Error,
 }
 
 get_qualified_name :: proc(
 	name: string,
-	allocator: mem.Allocator = context.allocator,
+	allocator := context.allocator,
 ) -> (
 	qn: string,
 	err: Error,
@@ -53,56 +36,48 @@ get_qualified_name :: proc(
 	return qn, err
 }
 
-build_file :: proc(
-	stdout, stderr: io.Writer,
-	opt: command.Option_File,
-	allocator: mem.Allocator = context.allocator,
-) -> Error {
+build_file :: proc(b: ^Build_Context, opt: Option_File) -> Error {
 
-	qmn := get_qualified_name(opt.name) or_return
-	mod := &Module{name = qmn, filename = opt.name}
-	mods := make_dynamic_array_len_cap([dynamic]^Module, 0, 1)
-	defer delete_dynamic_array(mods)
+	assert(b != nil)
+
+	allocator := virtual.arena_allocator(&b.workspace.arena)
+
+	qmn := get_qualified_name(opt.name, context.temp_allocator) or_return
+	mod := &bet.Module{name = qmn, filename = opt.name}
+	mods := make_dynamic_array_len_cap([dynamic]^bet.Module, 0, 1, allocator)
+	// defer delete_dynamic_array(mods) // NO OP
 
 	append(&mods, mod)
 
-	// implicitly package
+	// implicit package
 	qpn := get_qualified_name(filepath.dir(opt.name)) or_return
-	pkg := &Package{name = qpn, modules = mods}
+	pkg := &bet.Package{name = qpn, modules = mods}
 
-	// implicitly workspace
-	pkgs := make_dynamic_array_len_cap([dynamic]^Package, 0, 1)
-	defer delete_dynamic_array(pkgs)
+	// implicit workspace
+	pkgs := make_dynamic_array_len_cap([dynamic]^bet.Package, 0, 1, allocator)
+	// defer delete_dynamic_array(pkgs) // NO OP
 
 	append(&pkgs, pkg)
 
-	work := Workspace {
-		packages = pkgs,
-	}
-
-	b := &Build{stdout = stdout, stderr = stderr, workspace = &work}
-	return build(b, allocator)
+	bet.workspace_init(b.workspace, pkgs)
+	return build(b)
 }
 
-build_package :: proc(
-	stdout, stderr: io.Writer,
-	opt: command.Option_Package,
-	allocator: mem.Allocator = context.allocator,
-) -> Error {
+build_package :: proc(b: ^Build_Context, opt: Option_Package) -> Error {
 	log.debug("build package: %s", opt.path)
 	return nil
 }
 
-build_workspace :: proc(
-	stdout, stderr: io.Writer,
-	opt: command.Option_Workspace,
-	allocator: mem.Allocator = context.allocator,
-) -> Error {
+build_workspace :: proc(b: ^Build_Context, opt: Option_Workspace) -> Error {
 	log.debug("build workspace: %s", opt.path)
 	return nil
 }
 
-build :: proc(b: ^Build, allocator: mem.Allocator = context.allocator) -> Error {
+build :: proc(b: ^Build_Context) -> Error {
+
+	assert(b != nil)
+	assert(b.workspace != nil)
+
 	for pkg in b.workspace.packages {
 		assert(pkg != nil, "package is nil")
 
@@ -120,43 +95,23 @@ build :: proc(b: ^Build, allocator: mem.Allocator = context.allocator) -> Error 
 	return nil
 }
 
-scan :: proc(b: ^Build, mod: ^Module, allocator: mem.Allocator = context.allocator) -> Error {
-	data := os.read_entire_file_from_path(mod.filename, allocator) or_return
-	t := &compiler.Tokenizer{}
+scan :: proc(b: ^Build_Context, module: ^bet.Module) -> Error {
 
-	compiler.tokenizer_init(t, mod.name, string(data)) or_return
-	defer compiler.tokenizer_destroy(t)
+	assert(b != nil)
+	assert(b.workspace != nil)
+	assert(module != nil)
 
-	compiler.tokenizer_scan(t) or_return
+	allocator := virtual.arena_allocator(&b.workspace.arena)
 
-	// TODO(ME): remove
-	for tok in t.tokens {
-		fmt.wprintfln(
-			b.stdout,
-			"token: %s %02d:%02d -> %s",
-			t.filename,
-			tok.line,
-			tok.column,
-			tok.kind,
-		)
-	}
-
-	// TODO(ME): remove
-	for err in t.syntax_errors {
-		fmt.wprintfln(
-			b.stderr,
-			"error: %s in %s %d:%d -> %d - %d\n\t%s\n\tat index %d",
-			err.kind,
-			t.filename,
-			err.line,
-			err.column,
-			t.offset,
-			err.offset,
-			err.text,
-			err.end_pos.column,
-		)
-	}
+	p: bet.Parser
+	bet.parser_init(&p, module.filename, error_handler, allocator)
+	bet.parse(&p, module)
 
 	return nil
+}
+
+error_handler :: proc(filename: string, pos: bet.Pos, format: string, args: ..any) {
+	fmt.printf("%s (%d/%s) ", filename, pos.line, pos.column)
+	fmt.printfln(format, args)
 }
 
