@@ -87,6 +87,13 @@ test_parse_ls :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_parse_ls_log :: proc(t: ^testing.T) {
+	cmd, err := parse_commandline_args({"ls", "--log", "debug.log"})
+	testing.expect(t, err == nil)
+	testing.expect_value(t, cmd.(Command_LS).log_file_path, "debug.log")
+}
+
+@(test)
 test_run_version :: proc(t: ^testing.T) {
 	sb := strings.builder_make_none()
 	defer strings.builder_destroy(&sb)
