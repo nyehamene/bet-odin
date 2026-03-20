@@ -15,7 +15,7 @@ Build_Context :: struct {
 	workspace:      ^bet.Workspace,
 }
 
-Error :: union #shared_nil {
+Build_Error :: union #shared_nil {
 	Command_Error,
 	bet.Error,
 	runtime.Allocator_Error,
@@ -27,7 +27,7 @@ get_qualified_name :: proc(
 	allocator := context.allocator,
 ) -> (
 	qn: string,
-	err: Error,
+	err: Build_Error,
 ) {
 	dir := filepath.dir(name)
 	simple_name := filepath.short_stem(name)
@@ -36,11 +36,11 @@ get_qualified_name :: proc(
 	return qn, err
 }
 
-build_file :: proc(b: ^Build_Context, opt: Option_File) -> Error {
+build_file :: proc(ctx: ^Build_Context, opt: Option_File) -> Build_Error {
 
-	assert(b != nil)
+	assert(ctx != nil)
 
-	allocator := virtual.arena_allocator(&b.workspace.arena)
+	allocator := virtual.arena_allocator(&ctx.workspace.arena)
 
 	qmn := get_qualified_name(opt.name, context.temp_allocator) or_return
 	mod := &bet.Module{name = qmn, filename = opt.name}
@@ -59,26 +59,26 @@ build_file :: proc(b: ^Build_Context, opt: Option_File) -> Error {
 
 	append(&pkgs, pkg)
 
-	bet.workspace_init(b.workspace, pkgs)
-	return build(b)
+	bet.workspace_init(ctx.workspace, pkgs)
+	return build(ctx)
 }
 
-build_package :: proc(b: ^Build_Context, opt: Option_Package) -> Error {
+build_package :: proc(ctx: ^Build_Context, opt: Option_Package) -> Build_Error {
 	log.debug("build package: %s", opt.path)
 	return nil
 }
 
-build_workspace :: proc(b: ^Build_Context, opt: Option_Workspace) -> Error {
+build_workspace :: proc(ctx: ^Build_Context, opt: Option_Workspace) -> Build_Error {
 	log.debug("build workspace: %s", opt.path)
 	return nil
 }
 
-build :: proc(b: ^Build_Context) -> Error {
+build :: proc(ctx: ^Build_Context) -> Build_Error {
 
-	assert(b != nil)
-	assert(b.workspace != nil)
+	assert(ctx != nil)
+	assert(ctx.workspace != nil)
 
-	for pkg in b.workspace.packages {
+	for pkg in ctx.workspace.packages {
 		assert(pkg != nil, "package is nil")
 
 		log.debugf("building package: %s", pkg.name)
@@ -88,20 +88,20 @@ build :: proc(b: ^Build_Context) -> Error {
 
 			log.debugf("building module: %s", mod.name)
 
-			build_module(b, mod) or_return
+			build_module(ctx, mod) or_return
 		}
 	}
 
 	return nil
 }
 
-build_module :: proc(b: ^Build_Context, module: ^bet.Module) -> Error {
+build_module :: proc(ctx: ^Build_Context, module: ^bet.Module) -> Build_Error {
 
-	assert(b != nil)
-	assert(b.workspace != nil)
+	assert(ctx != nil)
+	assert(ctx.workspace != nil)
 	assert(module != nil)
 
-	allocator := virtual.arena_allocator(&b.workspace.arena)
+	allocator := virtual.arena_allocator(&ctx.workspace.arena)
 
 	p: bet.Parser
 	bet.parser_init(&p, module.filename, error_handler, allocator)

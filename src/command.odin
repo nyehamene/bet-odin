@@ -8,28 +8,28 @@ Command_Error :: enum {
 	Missing_Command_Argument,
 }
 
-Build :: struct {
+Command_Build :: struct {
 	option: Option,
 }
 
-Format :: struct {
+Command_Format :: struct {
 	option: Option,
 }
 
-Language_Server :: struct {
+Command_LS :: struct {
 	log_file_path: string,
 }
 
-Help :: struct {}
+Command_Help :: struct {}
 
-Version :: struct {}
+Command_Version :: struct {}
 
 Command :: union {
-	Build,
-	Format,
-	Language_Server,
-	Help,
-	Version,
+	Command_Build,
+	Command_Format,
+	Command_LS,
+	Command_Help,
+	Command_Version,
 }
 
 parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Command_Error) {
@@ -39,14 +39,14 @@ parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Command_Er
 
 	switch args[0] {
 	case "help":
-		cmd = Help{}
+		cmd = Command_Help{}
 	case "version":
-		cmd = Version{}
+		cmd = Command_Version{}
 	case "build":
 		cmd = parse_build_command(args[1:]) or_return
 	case "fmt":
 		cmd = parse_format_command(args[1:]) or_return
-	case "languageserver":
+	case "ls":
 		cmd = parse_language_server_command(args[1:]) or_return
 	case:
 		return cmd, .Invalid_Command
@@ -55,7 +55,7 @@ parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Command_Er
 	return cmd, nil
 }
 
-parse_build_command :: proc(args: []string) -> (cmd: Build, err: Command_Error) {
+parse_build_command :: proc(args: []string) -> (cmd: Command_Build, err: Command_Error) {
 	if len(args) == 0 {
 		return cmd, .Missing_Command_Argument
 	}
@@ -92,15 +92,15 @@ parse_build_command :: proc(args: []string) -> (cmd: Build, err: Command_Error) 
 		}
 	}
 
-	cmd = Build{option}
+	cmd = Command_Build{option}
 	return cmd, nil
 }
 
-parse_format_command :: proc(args: []string) -> (cmd: Format, err: Command_Error) {
+parse_format_command :: proc(args: []string) -> (cmd: Command_Format, err: Command_Error) {
 	return
 }
 
-parse_language_server_command :: proc(args: []string) -> (cmd: Language_Server, err: Command_Error) {
+parse_language_server_command :: proc(args: []string) -> (cmd: Command_LS, err: Command_Error) {
 	return
 }
 

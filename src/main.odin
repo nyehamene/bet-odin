@@ -1,18 +1,21 @@
 package main
 
-import "core:mem/virtual"
+import "./bet"
 import "core:fmt"
 import "core:io"
 import "core:mem"
+import "core:mem/virtual"
 import "core:os"
 import "core:strings"
 import "core:testing"
-import "./bet"
 
 
 VERSION :: "0.0.1"
 
-usage_text: string : #load("usage.txt")
+usage_text: string : #load("./usage.txt")
+build_usage_text: string : #load("./build.txt")
+fmt_usage_text: string : #load("./fmt.txt")
+ls_usage_text: string : #load("./ls.txt")
 
 main :: proc() {
 	when ODIN_DEBUG {
@@ -39,41 +42,75 @@ main :: proc() {
 	args := os.args[1:]
 
 	if err := run(stdout, stderr, args); err != nil {
-		fmt.printfln("%s", err)
 		os.exit(1)
 	}
 }
 
-run :: proc(stdout, stderr: io.Writer, args: []string) -> Error {
+run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 
-	arg := parse_commandline_args(args) or_return
+	cmd, err := parse_commandline_args(args)
+
+	if err == .No_Command {
+		fmt.wprintln(stderr, usage_text)
+		return err
+	}
 
 	// odinfmt: disable
-	switch cmd in arg {
-	case Help:    fmt.wprint(stdout, usage_text)
-	case Version: fmt.wprintfln(stdout, "Bet %s", VERSION)
+	switch cmd_current in cmd {
+	case Command_Help:    fmt.wprint(stdout, usage_text)
+	case Command_Version: fmt.wprintfln(stdout, "Bet %s", VERSION)
 
-	case Build:
+	case Command_Build:
+
+		switch err {
+		case .None: // no error
+		case .No_Command: // handled above
+		case .Invalid_Command, .Missing_Command_Argument:
+			fmt.wprintln(stderr, build_usage_text)
+			return err
+		}
+
 		arena := virtual.Arena{}
 		w := &bet.Workspace{arena = arena}
-		b := &Build_Context{stdout = stdout, stderr = stderr, workspace = w}
+		ctx := &Build_Context{stdout = stdout, stderr = stderr, workspace = w}
 		defer virtual.arena_free_all(&arena)
 
-		switch opt in cmd.option {
-		case Option_File:      build_file(b, opt) or_return
-		case Option_Package:   build_package(b, opt) or_return
-		case Option_Workspace: build_workspace(b, opt) or_return
+		switch opt in cmd_current.option {
+		case Option_File:      build_file(ctx, opt) or_return
+		case Option_Package:   build_package(ctx, opt) or_return
+		case Option_Workspace: build_workspace(ctx, opt) or_return
 		}
 
-	case Format:
-		switch opt in cmd.option {
-		case Option_File:      fmt.wprintfln(stdout, "format file: %s", opt.name)
-		case Option_Package:   fmt.wprintfln(stdout, "format package: %s", opt.path)
-		case Option_Workspace: fmt.wprintfln(stdout, "format workspace: %s", opt.path)
+	case Command_Format:
+
+		switch err {
+		case .None: // no error
+		case .No_Command: // handled above
+		case .Invalid_Command, .Missing_Command_Argument:
+			fmt.wprintln(stderr, fmt_usage_text)
+			return err
 		}
 
-	case Language_Server:
+		ctx := &Format_Context{}
 
+		switch opt in cmd_current.option {
+		case Option_File:      format_file(ctx, opt)
+		case Option_Package:   format_package(ctx, opt)
+		case Option_Workspace: format_workspace(ctx, opt)
+		}
+
+	case Command_LS:
+
+		switch err {
+		case .None: // no error
+		case .No_Command: // handled above
+		case .Invalid_Command, .Missing_Command_Argument:
+			fmt.wprintln(stderr, ls_usage_text)
+			return err
+		}
+
+		ctx := &Language_Server_Context{}
+		language_server_start(ctx, cmd_current)
 	}
 	// odinfmt: enable
 
