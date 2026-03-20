@@ -63,8 +63,8 @@ run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 	case Command_Build:
 
 		switch err {
-		case .None: // no error
-		case .No_Command: // handled above
+		case .None: // okay
+		case .No_Command: panic("unreachable")
 		case .Invalid_Command, .Missing_Command_Argument:
 			fmt.wprintln(stderr, build_usage_text)
 			return err
@@ -84,8 +84,8 @@ run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 	case Command_Format:
 
 		switch err {
-		case .None: // no error
-		case .No_Command: // handled above
+		case .None: // okay
+		case .No_Command: panic("unreachable")
 		case .Invalid_Command, .Missing_Command_Argument:
 			fmt.wprintln(stderr, fmt_usage_text)
 			return err
@@ -102,8 +102,8 @@ run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 	case Command_LS:
 
 		switch err {
-		case .None: // no error
-		case .No_Command: // handled above
+		case .None: // okay
+		case .No_Command: panic("unreachable")
 		case .Invalid_Command, .Missing_Command_Argument:
 			fmt.wprintln(stderr, ls_usage_text)
 			return err
@@ -111,6 +111,15 @@ run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 
 		ctx := &Language_Server_Context{}
 		language_server_start(ctx, cmd_current)
+
+	case:
+		switch err {
+		case .None: // okay
+		case .No_Command: panic("unreachable")
+		case .Invalid_Command, .Missing_Command_Argument:
+			fmt.wprintln(stderr, usage_text)
+			return err
+		}
 	}
 	// odinfmt: enable
 

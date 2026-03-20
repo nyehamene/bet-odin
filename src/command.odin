@@ -97,7 +97,44 @@ parse_build_command :: proc(args: []string) -> (cmd: Command_Build, err: Command
 }
 
 parse_format_command :: proc(args: []string) -> (cmd: Command_Format, err: Command_Error) {
-	return
+	if len(args) == 0 {
+		return cmd, .Missing_Command_Argument
+	}
+
+	option: Option
+	switch args[0] {
+	case "-f", "--file":
+		if len(args) < 2 {
+			return cmd, .Missing_Command_Argument
+		}
+		filename := args[1]
+		option = Option_File {
+			name = filename,
+		}
+	case "-p", "--package":
+		package_dir: string
+		if len(args) == 1 {
+			package_dir = "."
+		} else {
+			package_dir = args[1]
+		}
+		option = Option_Package {
+			path = package_dir,
+		}
+	case "-w", "--workspace":
+		workspace_dir: string
+		if len(args) == 1 {
+			workspace_dir = "."
+		} else {
+			workspace_dir = args[1]
+		}
+		option = Option_Workspace {
+			path = workspace_dir,
+		}
+	}
+
+	cmd = Command_Format{option}
+	return cmd, nil
 }
 
 parse_language_server_command :: proc(args: []string) -> (cmd: Command_LS, err: Command_Error) {
