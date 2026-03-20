@@ -138,6 +138,19 @@ parse_format_command :: proc(args: []string) -> (cmd: Command_Format, err: Comma
 }
 
 parse_language_server_command :: proc(args: []string) -> (cmd: Command_LS, err: Command_Error) {
-	return
+	remaining := args
+	for len(remaining) > 0 {
+		switch remaining[0] {
+		case "--log":
+			if len(remaining) < 2 {
+				return cmd, .Missing_Command_Argument
+			}
+			cmd.log_file_path = remaining[1]
+			remaining = remaining[2:]
+		case:
+			return cmd, .Invalid_Command
+		}
+	}
+	return cmd, nil
 }
 

@@ -109,7 +109,7 @@ run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 			return err
 		}
 
-		ctx := &Language_Server_Context{}
+		ctx := &Language_Server_Context{log_file_path = cmd_current.log_file_path}
 		language_server_start(ctx, cmd_current)
 
 	case:

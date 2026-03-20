@@ -1,3 +1,6 @@
-bet ls
+bet ls [option]
 
 Start a language server.
+
+option:
+   --log FILE   Log output to FILE
