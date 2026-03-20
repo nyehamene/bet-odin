@@ -1,9 +1,13 @@
 package main
 
-import "base:runtime"
-import "core:fmt"
 import "core:strings"
 import "core:testing"
+
+@(private)
+expect_stderr_usage :: proc(t: ^testing.T, sb: ^strings.Builder) {
+	got := strings.trim_space(strings.to_string(sb^))
+	testing.expect_value(t, got, strings.trim_space(usage_text))
+}
 
 @(test)
 test_parse_command_help :: proc(t: ^testing.T) {
@@ -101,7 +105,11 @@ test_run_version :: proc(t: ^testing.T) {
 
 	err := run(w, w, {"version"})
 	testing.expect(t, err == nil)
-	testing.expect(t, strings.contains(strings.to_string(sb), "Bet"), "expected version output")
+	testing.expect(
+		t,
+		strings.contains(strings.to_string(sb), "Bet " + VERSION),
+		"expected version output",
+	)
 }
 
 @(test)
@@ -112,40 +120,44 @@ test_run_help :: proc(t: ^testing.T) {
 
 	err := run(w, w, {"help"})
 	testing.expect(t, err == nil)
-	testing.expect(t, strings.contains(strings.to_string(sb), "bet"), "expected help output")
+	testing.expect_value(t, strings.to_string(sb), usage_text)
 }
 
 @(test)
 test_run_no_command :: proc(t: ^testing.T) {
-	stderr_sb, stdout_sb: strings.Builder
-
-	stderr_sb = strings.builder_make_none()
-	defer strings.builder_destroy(&stderr_sb)
+	stdout_sb, stderr_sb: strings.Builder
 
 	stdout_sb = strings.builder_make_none()
 	defer strings.builder_destroy(&stdout_sb)
 
-	stderr := strings.to_writer(&stderr_sb)
+	stderr_sb = strings.builder_make_none()
+	defer strings.builder_destroy(&stderr_sb)
+
 	stdout := strings.to_writer(&stdout_sb)
+	stderr := strings.to_writer(&stderr_sb)
 
 	err_run := run(stdout, stderr, []string{})
-	testing.expect(t, err_run == Command_Error.No_Command)
+	testing.expect_value(t, err_run, Command_Error.No_Command)
+	testing.expect_value(t, strings.to_string(stdout_sb), "")
+	expect_stderr_usage(t, &stderr_sb)
 }
 
 @(test)
 test_run_invalid_command :: proc(t: ^testing.T) {
-	stderr_sb, stdout_sb: strings.Builder
-
-	stderr_sb = strings.builder_make_none()
-	defer strings.builder_destroy(&stderr_sb)
+	stdout_sb, stderr_sb: strings.Builder
 
 	stdout_sb = strings.builder_make_none()
 	defer strings.builder_destroy(&stdout_sb)
 
-	stderr := strings.to_writer(&stderr_sb)
+	stderr_sb = strings.builder_make_none()
+	defer strings.builder_destroy(&stderr_sb)
+
 	stdout := strings.to_writer(&stdout_sb)
+	stderr := strings.to_writer(&stderr_sb)
 
 	err_run := run(stdout, stderr, {"foo"})
 	testing.expect(t, err_run == Command_Error.Invalid_Command)
+	testing.expect_value(t, strings.to_string(stdout_sb), "")
+	expect_stderr_usage(t, &stderr_sb)
 }
 
