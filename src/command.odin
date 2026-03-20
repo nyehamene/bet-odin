@@ -1,6 +1,5 @@
 package main
 
-
 Command_Error :: enum {
 	None = 0,
 	No_Command,
@@ -43,23 +42,28 @@ parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Command_Er
 	case "version":
 		return Command_Version{}, nil
 	case "build":
-		cmd := Command_Build{}
-		parse_build_command(&cmd, args[1:]) or_return
-		return cmd, nil
+		c := Command_Build{}
+		cmd = c
+		parse_build_command(&c, args[1:]) or_return
+		return c, nil
 	case "fmt":
-		cmd := Command_Format{}
-		parse_format_command(&cmd, args[1:]) or_return
-		return cmd, nil
+		c := Command_Format{}
+		cmd = c
+		parse_format_command(&c, args[1:]) or_return
+		return c, nil
 	case "ls":
-		cmd := Command_LS{}
-		parse_language_server_command(&cmd, args[1:]) or_return
-		return cmd, nil
+		c := Command_LS{}
+		cmd = c
+		parse_language_server_command(&c, args[1:]) or_return
+		return c, nil
 	case:
 		return nil, .Invalid_Command
 	}
 }
 
 parse_build_command :: proc(cmd: ^Command_Build, args: []string) -> Command_Error {
+	assert(cmd != nil)
+
 	if len(args) == 0 {
 		return .Missing_Command_Argument
 	}
@@ -101,6 +105,8 @@ parse_build_command :: proc(cmd: ^Command_Build, args: []string) -> Command_Erro
 }
 
 parse_format_command :: proc(cmd: ^Command_Format, args: []string) -> Command_Error {
+	assert(cmd != nil)
+
 	if len(args) == 0 {
 		return .Missing_Command_Argument
 	}
@@ -143,6 +149,7 @@ parse_format_command :: proc(cmd: ^Command_Format, args: []string) -> Command_Er
 
 parse_language_server_command :: proc(cmd: ^Command_LS, args: []string) -> Command_Error {
 	assert(cmd != nil)
+
 	if len(args) == 0 {
 		return nil
 	}
