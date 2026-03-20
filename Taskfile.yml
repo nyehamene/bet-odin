@@ -7,8 +7,14 @@ tasks:
     cmds:
       - |
         while true; do
-          find . -name "*.odin" | entr -d sh -c 'clear; odin run ./src -collection:src=src -debug -- build -f ./example/main.bet'
+          find . -name "*.odin" | entr -d sh -c 'clear; odin run ./src -collection:src=src -debug -- {{.CLI_ARGS}}'
         done
+
+  run:
+    desc: Run executable
+    silent: true
+    cmds:
+      - odin run ./src -debug -- {{.CLI_ARGS}}
 
   test-watch:
     desc: Watch all .odin files and run the Odin package on change
