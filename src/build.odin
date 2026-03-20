@@ -88,14 +88,14 @@ build :: proc(b: ^Build_Context) -> Error {
 
 			log.debugf("building module: %s", mod.name)
 
-			scan(b, mod) or_return
+			build_module(b, mod) or_return
 		}
 	}
 
 	return nil
 }
 
-scan :: proc(b: ^Build_Context, module: ^bet.Module) -> Error {
+build_module :: proc(b: ^Build_Context, module: ^bet.Module) -> Error {
 
 	assert(b != nil)
 	assert(b.workspace != nil)
