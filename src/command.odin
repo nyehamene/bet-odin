@@ -34,37 +34,41 @@ Command :: union {
 
 parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Command_Error) {
 	if len(args) == 0 {
-		return cmd, .No_Command
+		return nil, .No_Command
 	}
 
 	switch args[0] {
 	case "help":
-		cmd = Command_Help{}
+		return Command_Help{}, nil
 	case "version":
-		cmd = Command_Version{}
+		return Command_Version{}, nil
 	case "build":
-		cmd = parse_build_command(args[1:]) or_return
+		cmd := Command_Build{}
+		parse_build_command(&cmd, args[1:]) or_return
+		return cmd, nil
 	case "fmt":
-		cmd = parse_format_command(args[1:]) or_return
+		cmd := Command_Format{}
+		parse_format_command(&cmd, args[1:]) or_return
+		return cmd, nil
 	case "ls":
-		cmd = parse_language_server_command(args[1:]) or_return
+		cmd := Command_LS{}
+		parse_language_server_command(&cmd, args[1:]) or_return
+		return cmd, nil
 	case:
-		return cmd, .Invalid_Command
+		return nil, .Invalid_Command
 	}
-
-	return cmd, nil
 }
 
-parse_build_command :: proc(args: []string) -> (cmd: Command_Build, err: Command_Error) {
+parse_build_command :: proc(cmd: ^Command_Build, args: []string) -> Command_Error {
 	if len(args) == 0 {
-		return cmd, .Missing_Command_Argument
+		return .Missing_Command_Argument
 	}
 
 	option: Option
 	switch args[0] {
 	case "-f", "--file":
 		if len(args) < 2 {
-			return cmd, .Missing_Command_Argument
+			return .Missing_Command_Argument
 		}
 		filename := args[1]
 		option = Option_File {
@@ -92,20 +96,20 @@ parse_build_command :: proc(args: []string) -> (cmd: Command_Build, err: Command
 		}
 	}
 
-	cmd = Command_Build{option}
-	return cmd, nil
+	cmd^ = Command_Build{option}
+	return nil
 }
 
-parse_format_command :: proc(args: []string) -> (cmd: Command_Format, err: Command_Error) {
+parse_format_command :: proc(cmd: ^Command_Format, args: []string) -> Command_Error {
 	if len(args) == 0 {
-		return cmd, .Missing_Command_Argument
+		return .Missing_Command_Argument
 	}
 
 	option: Option
 	switch args[0] {
 	case "-f", "--file":
 		if len(args) < 2 {
-			return cmd, .Missing_Command_Argument
+			return .Missing_Command_Argument
 		}
 		filename := args[1]
 		option = Option_File {
@@ -133,24 +137,25 @@ parse_format_command :: proc(args: []string) -> (cmd: Command_Format, err: Comma
 		}
 	}
 
-	cmd = Command_Format{option}
-	return cmd, nil
+	cmd^ = Command_Format{option}
+	return nil
 }
 
-parse_language_server_command :: proc(args: []string) -> (cmd: Command_LS, err: Command_Error) {
-	remaining := args
-	for len(remaining) > 0 {
-		switch remaining[0] {
-		case "--log":
-			if len(remaining) < 2 {
-				return cmd, .Missing_Command_Argument
-			}
-			cmd.log_file_path = remaining[1]
-			remaining = remaining[2:]
-		case:
-			return cmd, .Invalid_Command
-		}
+parse_language_server_command :: proc(cmd: ^Command_LS, args: []string) -> Command_Error {
+	assert(cmd != nil)
+	if len(args) == 0 {
+		return nil
 	}
-	return cmd, nil
+
+	switch args[0] {
+	case "--log":
+		if len(args) < 2 {
+			return .Missing_Command_Argument
+		}
+		cmd.log_file_path = args[1]
+	case:
+		return .Invalid_Command
+	}
+	return nil
 }
 
