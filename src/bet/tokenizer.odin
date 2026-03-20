@@ -61,13 +61,15 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 	case '.': token.kind = .Dot
 	case ')': token.kind = .Paren_Close
 	case '(': token.kind = .Paren_Open
-	case ';': token.kind = .Semicolon
 	case '|': token.kind = .Vertical_Bar
 
 	case '@': token.kind = .At
 	case '&': token.kind = .Ampersand
 	case '$': token.kind = .Dollar_Sign
 	case '~': token.kind = .Tilde
+	case ';':
+		token.kind = .Semicolon
+		t.insert_semicolon = false
 
 	case '/':
 		token.kind = .Quo
@@ -208,8 +210,13 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 		error_syntax(t, t.pos, "illegal character: %q", ch)
 
 	case '\n':
-		token.kind = .Semicolon
-		t.insert_semicolon = false
+		if t.insert_semicolon {
+			token.kind = .Semicolon
+			t.insert_semicolon = false
+			break
+		}
+
+		token.kind = .Newline
 
 	case:
 		token.kind = .Invalid

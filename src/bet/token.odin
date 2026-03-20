@@ -15,6 +15,7 @@ Token :: struct {
 Token_Kind :: enum u8 {
 	Invalid,
 	EOF,
+	Newline,
 
 	Add,
 	Mod,
@@ -91,6 +92,7 @@ token_kind_string := [Token_Kind]string{
 
 	.Invalid = "",
 	.EOF = "eof",
+	.Newline = "\n",
 
 	.Add = "+",
 	.Mod = "%",
