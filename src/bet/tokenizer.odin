@@ -303,11 +303,13 @@ tokenizer_skip_whitespace :: proc(t: ^Tokenizer) -> rune {
 			t.line += 1
 			t.column = 1
 			t.current_line_offset = t.offset
-			if !t.insert_semicolon {
-				tokenizer_next_rune(t)
-				break
+			if t.insert_semicolon {
+				return t.ch
 			}
-			return t.ch
+			if t.preserve_newline {
+				return t.ch
+			}
+			tokenizer_next_rune(t)
 		case:
 			return t.ch
 		}
