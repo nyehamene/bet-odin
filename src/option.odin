@@ -1,4 +1,4 @@
-package command
+package main
 
 Option_File :: struct {
 	name: string,

@@ -1,13 +1,38 @@
-package command
+package main
 
-Error :: enum {
+
+Command_Error :: enum {
 	None = 0,
 	No_Command,
 	Invalid_Command,
 	Missing_Command_Argument,
 }
 
-parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Error) {
+Build :: struct {
+	option: Option,
+}
+
+Format :: struct {
+	option: Option,
+}
+
+Language_Server :: struct {
+	log_file_path: string,
+}
+
+Help :: struct {}
+
+Version :: struct {}
+
+Command :: union {
+	Build,
+	Format,
+	Language_Server,
+	Help,
+	Version,
+}
+
+parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Command_Error) {
 	if len(args) == 0 {
 		return cmd, .No_Command
 	}
@@ -30,7 +55,7 @@ parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Error) {
 	return cmd, nil
 }
 
-parse_build_command :: proc(args: []string) -> (cmd: Build, err: Error) {
+parse_build_command :: proc(args: []string) -> (cmd: Build, err: Command_Error) {
 	if len(args) == 0 {
 		return cmd, .Missing_Command_Argument
 	}
@@ -71,11 +96,11 @@ parse_build_command :: proc(args: []string) -> (cmd: Build, err: Error) {
 	return cmd, nil
 }
 
-parse_format_command :: proc(args: []string) -> (cmd: Format, err: Error) {
+parse_format_command :: proc(args: []string) -> (cmd: Format, err: Command_Error) {
 	return
 }
 
-parse_language_server_command :: proc(args: []string) -> (cmd: Language_Server, err: Error) {
+parse_language_server_command :: proc(args: []string) -> (cmd: Language_Server, err: Command_Error) {
 	return
 }
 
