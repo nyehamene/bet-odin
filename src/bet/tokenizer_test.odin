@@ -200,4 +200,79 @@ test_tokenizer_pos :: proc(t: ^testing.T) {
 	testing.expect_value(t, token.text, "foobar")
 }
 
+@(test)
+test_tokenizer_preserve_newline :: proc(t: ^testing.T) {
+	input := "\nfoo"
+
+	tk: Tokenizer
+	tokenizer_init(&tk, "test", input, error_handler_t, {.Preserve_Newline})
+
+	token := tokenizer_get_token(&tk)
+	testing.expect_value(t, token.kind, Token_Kind.Newline)
+	testing.expect_value(t, token.text, "\n")
+}
+
+@(test)
+test_tokenizer_auto_semicolon_insertion :: proc(t: ^testing.T) {
+	input := "foo\n"
+
+	tk: Tokenizer
+	tokenizer_init(&tk, "test", input, error_handler_t, {.Auto_Semicolon_Insertion})
+
+	ident := tokenizer_get_token(&tk)
+	testing.expect_value(t, ident.kind, Token_Kind.Ident)
+	testing.expect_value(t, ident.text, "foo")
+
+	semi := tokenizer_get_token(&tk)
+	testing.expect_value(t, semi.kind, Token_Kind.Semicolon)
+	testing.expect_value(t, semi.text, "\n")
+}
+
+@(test)
+test_tokenizer_no_preserve_newline :: proc(t: ^testing.T) {
+	input := "\nfoo"
+
+	tk: Tokenizer
+	tokenizer_init(&tk, "test", input, error_handler_t)
+
+	token := tokenizer_get_token(&tk)
+	testing.expect_value(t, token.kind, Token_Kind.Ident)
+	testing.expect_value(t, token.text, "foo")
+}
+
+@(test)
+test_tokenizer_no_auto_semicolon_insertion :: proc(t: ^testing.T) {
+	input := "foo\n"
+
+	tk: Tokenizer
+	tokenizer_init(&tk, "test", input, error_handler_t, {.Preserve_Newline})
+
+	ident := tokenizer_get_token(&tk)
+	testing.expect_value(t, ident.kind, Token_Kind.Ident)
+	testing.expect_value(t, ident.text, "foo")
+
+	newline := tokenizer_get_token(&tk)
+	testing.expect_value(t, newline.kind, Token_Kind.Newline)
+	testing.expect_value(t, newline.text, "\n")
+}
+
+@(test)
+test_tokenizer_both_auto_semicolon_insertion_and_preserve_newline_flags :: proc(t: ^testing.T) {
+	input := "foo\n\n"
+
+	tk: Tokenizer
+	tokenizer_init(&tk, "test", input, error_handler_t, {.Auto_Semicolon_Insertion, .Preserve_Newline})
+
+	ident := tokenizer_get_token(&tk)
+	testing.expect_value(t, ident.kind, Token_Kind.Ident)
+	testing.expect_value(t, ident.text, "foo")
+
+	semi := tokenizer_get_token(&tk)
+	testing.expect_value(t, semi.kind, Token_Kind.Semicolon)
+	testing.expect_value(t, semi.text, "\n")
+
+	newline := tokenizer_get_token(&tk)
+	testing.expect_value(t, newline.kind, Token_Kind.Newline)
+	testing.expect_value(t, newline.text, "\n")
+}
 

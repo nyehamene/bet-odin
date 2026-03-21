@@ -8,7 +8,7 @@ tokenizer_init :: proc(
 	t: ^Tokenizer,
 	filename, data: string,
 	error_handler: proc(_: string, _: Pos, _: string, _: ..any),
-	flags: bit_set[Tokenizer_Flag] = {.Auto_Semicolon_Insertion, .Preserve_Newline},
+	flags: bit_set[Tokenizer_Flag] = {.Auto_Semicolon_Insertion},
 ) {
 
 	assert(t != nil)
