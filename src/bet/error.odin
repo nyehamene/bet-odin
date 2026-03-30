@@ -1,10 +1,8 @@
 package bet
 
-import "base:runtime"
 import "core:os"
 
 Error :: union #shared_nil {
-	runtime.Allocator_Error,
 	os.Error,
 }
 

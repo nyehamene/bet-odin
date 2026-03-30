@@ -70,10 +70,10 @@ run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 			return err
 		}
 
-		arena := virtual.Arena{}
-		w := &bet.Workspace{arena = arena}
+		w := &bet.Workspace{}
+		bet.workspace_init(w)
 		ctx := &Build_Context{stdout = stdout, stderr = stderr, workspace = w}
-		defer virtual.arena_free_all(&arena)
+		defer virtual.arena_free_all(&w.arena)
 
 		switch opt in cmd_current.option {
 		case Option_File:      build_file(ctx, opt) or_return

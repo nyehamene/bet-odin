@@ -1,13 +1,11 @@
 package bet
 
-import "core:mem/virtual"
-import "core:os"
 import "core:unicode/utf8"
 
 tokenizer_init :: proc(
 	t: ^Tokenizer,
 	filename, data: string,
-	error_handler: proc(_: string, _: Pos, _: string, _: ..any),
+	error_handler: proc(filename: string, pos: Pos, format: string, args: ..any),
 	flags: bit_set[Tokenizer_Flag] = {.Auto_Semicolon_Insertion},
 ) {
 
@@ -25,41 +23,76 @@ tokenizer_init :: proc(
 		handle_error = error_handler,
 	}
 
-	tokenizer_next_rune(t)
+	next_rune(t)
 	if t.ch == utf8.RUNE_BOM {
-		tokenizer_next_rune(t)
+		next_rune(t)
 	}
 }
 
 parser_init :: proc(
 	p: ^Parser,
+	data: string,
 	filename: string,
 	error_handler: proc(filename: string, pos: Pos, format: string, args: ..any),
-	allocator := context.allocator,
-	loc := #caller_location,
+	flags: bit_set[Tokenizer_Flag] = {.Auto_Semicolon_Insertion},
 ) -> Error {
 
+	assert(p != nil)
 	assert(error_handler != nil)
 
-	data := os.read_entire_file_from_path(filename, context.temp_allocator, loc) or_return
-
 	t: Tokenizer
-	tokenizer_init(&t, filename, string(data), error_handler)
+	tokenizer_init(&t, filename, data, error_handler, flags)
 
 	p^ = Parser {
 		tokenizer = t,
 	}
 
+	advance_token(p)
+
 	return nil
 }
 
-module_init :: proc(m: ^Module) {}
+workspace_init :: proc(
+	w: ^Workspace,
+	allocator := context.allocator,
+	loc := #caller_location,
+) -> Error {
+	assert(w != nil)
+	packages := make_dynamic_array_len_cap([dynamic]^Package, 0, 0, allocator, loc) or_return
 
-workspace_init :: proc(w: ^Workspace, pkgs: [dynamic]^Package) {
-	arena: virtual.Arena
-	w^ = Workspace {
-		arena    = arena,
-		packages = pkgs,
+	w^ = Workspace{
+		packages = packages,
 	}
+
+	return nil
+}
+
+package_init :: proc(
+	p: ^Package,
+	allocator := context.allocator,
+	loc := #caller_location,
+) -> Error {
+	assert(p != nil)
+	stmts := make_dynamic_array_len_cap([dynamic]^Ast_Stmt, 0, 0, allocator, loc) or_return
+
+	p^ = Package {
+		entry = stmts,
+	}
+
+	return nil
+}
+
+module_init :: proc(m: ^Module, allocator := context.allocator, loc := #caller_location) -> Error {
+	assert(m != nil)
+
+	decls := make_dynamic_array_len_cap([dynamic]^Ast_Decl, 0, 0, allocator, loc) or_return
+	stmts := make_dynamic_array_len_cap([dynamic]^Ast_Stmt, 0, 0, allocator, loc) or_return
+
+	m^ = Module {
+		decls = decls,
+		entry = stmts,
+	}
+
+	return nil
 }
 
