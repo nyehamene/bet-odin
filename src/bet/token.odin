@@ -23,16 +23,16 @@ Token_Kind :: enum u8 {
 	Sub,
 
 	Assign,
-	Brace_Close,
-	Brace_Open,
-	Bracket_Close,
-	Bracket_Open,
+	Brace_Close,   // }
+	Brace_Open,    // {
+	Bracket_Close, // ]
+	Bracket_Open,  // [
 	Caret,
 	Colon,
 	Comma,
 	Dot,
-	Paren_Close,
-	Paren_Open,
+	Paren_Close,   // )
+	Paren_Open,    // (
 	Semicolon,
 	Vertical_Bar,
 
@@ -40,6 +40,7 @@ Token_Kind :: enum u8 {
 
 	Ampersand,   // &
 	At,          // @
+	Bang,        // !
 	Dollar_Sign, // $
 	Tilde,       // ~
 
@@ -66,7 +67,6 @@ Token_Kind :: enum u8 {
 
 	// identifier
 	Ident,
-	Ident_Blank,
 	Ident_Dash,
 
 	// keywords
@@ -77,8 +77,14 @@ Token_Kind :: enum u8 {
 	Enum,
 	False,
 	Struct,
-	Style,
+	Css,
 	True,
+	Map,
+	If,
+	Cond,
+	Def,
+	Important,
+	Calc,
 
 	_keyword_end,
 }
@@ -114,6 +120,7 @@ token_kind_string := [Token_Kind]string{
 	.Quo = "/",
 	.At = "@",
 	.Ampersand = "&",
+	.Bang = "!",
 	.Dollar_Sign = "$",
 	.Tilde = "~",
 	.Greater_Than = ">",
@@ -136,7 +143,6 @@ token_kind_string := [Token_Kind]string{
 	.String_Line_Template = "line string template literal",
 
 	.Ident = "identifier",
-	.Ident_Blank = "blank identifier",
 	.Ident_Dash = "css custom property",
 
 	.Component = "component",
@@ -144,7 +150,14 @@ token_kind_string := [Token_Kind]string{
 	.Enum = "enum",
 	.False = "false",
 	.Struct = "struct",
-	.Style = "style",
+	.Css = "css",
 	.True = "true",
+	.Map = "map",
+	.If = "if",
+	.Cond = "cond",
+	.Def = "def",
+	.Important = "important",
+	.Calc = "calc",
 }
 // odinfmt: enable
+

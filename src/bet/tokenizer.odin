@@ -21,7 +21,7 @@ Tokenizer_Flag :: enum {
 	Preserve_Newline,
 }
 
-tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: Token) {
+get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: Token) {
 
 	equal_either :: proc(ch, a, b: rune) -> bool {
 		if ch == a || ch == b {
@@ -36,7 +36,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 	token.pos = t.pos
 
 	ch := t.ch
-	tokenizer_next_rune(t)
+	next_rune(t)
 
 	// odinfmt: disable
 	switch ch {
@@ -67,6 +67,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 	case '&': token.kind = .Ampersand
 	case '$': token.kind = .Dollar_Sign
 	case '~': token.kind = .Tilde
+	case '!': token.kind = .Bang
 	case ';':
 		token.kind = .Semicolon
 		t.insert_semicolon = false
@@ -77,9 +78,27 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 			// skip comment
 			for t.offset < len(t.data) {
 				if t.ch == '\n' {
-					return tokenizer_get_token(t)
+					return get_token(t)
 				}
-				tokenizer_next_rune(t)
+				next_rune(t)
+			}
+		} else if t.ch == '*' {
+			depth := 0
+
+			for t.offset < len(t.data) {
+				ch = next_rune(t)
+
+				if ch == '/' && t.ch == '*' {
+					depth += 1
+				}
+
+				if ch == '*' && t.ch == '\\' {
+					next_rune(t)
+					if depth == 0 {
+						return get_token(t)
+					}
+					depth -= 1
+				}
 			}
 		}
 
@@ -98,40 +117,40 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 		token.kind = .Number
 		if ch == '0' && equal_either(t.ch, 'x', 'X') {
 			token.kind = .Number_Hex
-			tokenizer_next_rune(t)
+			next_rune(t)
 			tokenizer_skip_hex_digits(t)
 			break
 		}
 		if ch == '0' && equal_either(t.ch, 'b', 'B') {
 			token.kind = .Number_Bin
-			tokenizer_next_rune(t)
+			next_rune(t)
 			tokenizer_skip_binary_digits(t)
 			break
 		}
 		if ch == '0' && equal_either(t.ch, 'c', 'C') {
 			token.kind = .Number_Oct
-			tokenizer_next_rune(t)
+			next_rune(t)
 			tokenizer_skip_octal_digits(t)
 			break
 		}
 
 		tokenizer_skip_digits(t)
 
-		if t.ch == '.' && tokenizer_peek_rune(t) != '.' {
+		if t.ch == '.' && peek_rune(t) != '.' {
 			token.kind = .Number_Real
-			tokenizer_next_rune(t)
+			next_rune(t)
 			tokenizer_skip_digits(t)
 
 			if equal_either(t.ch, 'e', 'E') {
-				tokenizer_next_rune(t)
+				next_rune(t)
 				if equal_either(t.ch, '+', '-') {
-					tokenizer_next_rune(t)
+					next_rune(t)
 				}
 				tokenizer_skip_digits(t)
 			}
 		}
 
-		if is_alpha(t.ch) {
+		if is_alpha(t.ch) || t.ch == '%' {
 			token.kind = .Size
 			tokenizer_skip_idents(t)
 		}
@@ -147,28 +166,35 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 			if ch == '\n' {
 				break
 			}
-			if ch == '\\' && tokenizer_peek_rune(t) == '{' {
+			if ch == '\\' && peek_rune(t) == '{' {
 				token.kind = .String_Template
-				tokenizer_next_rune(t)
+				next_rune(t)
 			}
-			tokenizer_next_rune(t)
+			next_rune(t)
 			if ch == '"' {
 				break
 			}
 		}
 
 	case '\\':
-		token.kind = .String_Line
-		for t.offset < len(t.data) {
-			ch = t.ch
-			if ch == '\n' {
-				break
+
+		switch t.ch {
+		case '\\':
+			next_rune(t)
+			token.kind = .String_Line
+
+			for t.offset < len(t.data) {
+				if t.ch == '\n' {
+					break
+				}
+				if t.ch == '\\' && peek_rune(t) == '{' {
+					token.kind = .String_Line_Template
+				}
+				next_rune(t)
 			}
-			if ch == '\\' && tokenizer_peek_rune(t) == '{' {
-				token.kind = .String_Line_Template
-				tokenizer_next_rune(t)
-			}
-			tokenizer_next_rune(t)
+
+		case:
+			error_syntax(t, t.pos, "unexpected character: %v", ch)
 		}
 
 	case 'a' ..= 'z', 'A' ..= 'Z':
@@ -177,7 +203,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 
 		if t.ch == '-' {
 			token.kind = .Ident_Dash
-			tokenizer_skip_idents(t, allow_dash=true)
+			tokenizer_skip_idents(t, allow_dash = true)
 			break
 		}
 
@@ -190,10 +216,11 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 		}
 
 	case '_':
-		token.kind = .Ident_Blank
-		if is_alpha_numeric(t.ch, allow_undercore = true) {
-			token.kind = .Ident
-			tokenizer_skip_idents(t)
+		token.kind = .Ident
+		tokenizer_skip_idents(t)
+		if t.ch == '-' {
+			token.kind = .Ident_Dash
+			tokenizer_skip_idents(t, allow_dash = true)
 		}
 
 	case utf8.RUNE_EOF, '\x00':
@@ -228,7 +255,6 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 	// automatic semicolon insertion
 	#partial switch token.kind {
 	case .Ident,
-	     .Ident_Blank,
 	     .Ident_Dash,
 	     .Paren_Close,
 	     .Brace_Close,
@@ -239,12 +265,24 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 	     .Number_Oct,
 	     .Number_Real,
 	     .String,
-	     .String_Line,
+	     .String_Template,
 	     .Size,
 	     .Color_Hex,
 	     .True,
-	     .False:
+	     .False,
+	     .Important:
 		t.insert_semicolon = true && t.auto_semicolon_insertion
+
+	case .String_Line, .String_Line_Template:
+		if !t.auto_semicolon_insertion {
+			t.insert_semicolon = false
+			break
+		}
+		if t.ch == '\n' && next_rune(t) == '\\' {
+			t.insert_semicolon = false
+			break
+		}
+		t.insert_semicolon = true
 	case:
 		t.insert_semicolon = false
 	}
@@ -274,7 +312,7 @@ tokenizer_get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: T
 	return token
 }
 
-tokenizer_next_rune :: proc(t: ^Tokenizer) -> rune {
+next_rune :: proc(t: ^Tokenizer) -> rune {
 	assert(t != nil, "tokenizer is nil")
 
 	if t.offset < len(t.data) {
@@ -298,7 +336,7 @@ tokenizer_skip_whitespace :: proc(t: ^Tokenizer) -> rune {
 	for t.offset < len(t.data) {
 		switch t.ch {
 		case ' ', '\t', '\r', '\f', '\v':
-			tokenizer_next_rune(t)
+			next_rune(t)
 		case '\n':
 			t.line += 1
 			t.column = 1
@@ -309,7 +347,7 @@ tokenizer_skip_whitespace :: proc(t: ^Tokenizer) -> rune {
 			if t.preserve_newline {
 				return t.ch
 			}
-			tokenizer_next_rune(t)
+			next_rune(t)
 		case:
 			return t.ch
 		}
@@ -318,9 +356,9 @@ tokenizer_skip_whitespace :: proc(t: ^Tokenizer) -> rune {
 }
 
 @(private = "file")
-tokenizer_peek_rune :: proc(t: ^Tokenizer) -> (ch: rune) {
+peek_rune :: proc(t: ^Tokenizer) -> (ch: rune) {
 	prev := t^
-	ch = tokenizer_next_rune(t)
+	ch = next_rune(t)
 	t^ = prev
 	return ch
 }
@@ -334,14 +372,14 @@ tokenizer_skip_idents :: proc(
 	for t.offset < len(t.data) {
 		switch t.ch {
 		case 'a' ..= 'z', 'A' ..= 'Z':
-			tokenizer_next_rune(t)
+			next_rune(t)
 		case:
 			if allow_underscore && t.ch == '_' {
-				tokenizer_next_rune(t)
+				next_rune(t)
 				continue
 			}
 			if allow_dash && t.ch == '-' {
-				tokenizer_next_rune(t)
+				next_rune(t)
 				continue
 			}
 			return
@@ -354,10 +392,10 @@ tokenizer_skip_digits :: proc(t: ^Tokenizer, allow_undercore: bool = true) {
 	for t.offset < len(t.data) {
 		switch t.ch {
 		case '0' ..= '9':
-			tokenizer_next_rune(t)
+			next_rune(t)
 		case:
 			if allow_undercore && t.ch == '_' {
-				tokenizer_next_rune(t)
+				next_rune(t)
 				continue
 			}
 			return
@@ -370,10 +408,10 @@ tokenizer_skip_hex_digits :: proc(t: ^Tokenizer, allow_undercore: bool = true) {
 	for t.offset < len(t.data) {
 		switch t.ch {
 		case '0' ..= '9', 'a' ..= 'z', 'A' ..= 'Z':
-			tokenizer_next_rune(t)
+			next_rune(t)
 		case:
 			if allow_undercore && t.ch == '_' {
-				tokenizer_next_rune(t)
+				next_rune(t)
 				continue
 			}
 			return
@@ -386,10 +424,10 @@ tokenizer_skip_binary_digits :: proc(t: ^Tokenizer, allow_undercore: bool = true
 	for t.offset < len(t.data) {
 		switch t.ch {
 		case '0', '1':
-			tokenizer_next_rune(t)
+			next_rune(t)
 		case:
 			if allow_undercore && t.ch == '_' {
-				tokenizer_next_rune(t)
+				next_rune(t)
 				continue
 			}
 			return
@@ -402,10 +440,10 @@ tokenizer_skip_octal_digits :: proc(t: ^Tokenizer, allow_undercore: bool = true)
 	for t.offset < len(t.data) {
 		switch t.ch {
 		case '0' ..= '7':
-			tokenizer_next_rune(t)
+			next_rune(t)
 		case:
 			if allow_undercore && t.ch == '_' {
-				tokenizer_next_rune(t)
+				next_rune(t)
 				continue
 			}
 			return
