@@ -8,14 +8,18 @@ Format_Context :: struct {
 }
 
 format_workspace :: proc(ctx: ^Format_Context, opt: Option_Workspace) {
-	fmt.wprintfln(ctx.stdout, "format workspace: %s", opt.path)
+	panic("tbd")
 }
 
 format_package :: proc(ctx: ^Format_Context, opt: Option_Package) {
-	fmt.wprintfln(ctx.stdout, "format package: %s", opt.path)
+	panic("tbd")
 }
 
 format_file :: proc(ctx: ^Format_Context, opt: Option_File) {
-	fmt.wprintfln(ctx.stdout, "format file: %s", opt.name)
+	panic("tbd")
+}
+
+format :: proc(ctx: ^Format_Context) {
+	panic("tbd")
 }
 

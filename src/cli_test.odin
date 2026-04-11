@@ -1,9 +1,26 @@
 package main
 
+import "core:io"
 import "core:strings"
 import "core:testing"
 
-@(private)
+import "./bet"
+
+
+@(private = "file")
+create_test_context :: proc(stdout, stderr: io.Writer) -> (^Build_Context, ^bet.Workspace) {
+	w := new(bet.Workspace)
+	bet.workspace_init(w, bet.error_handler)
+	ctx := new(Build_Context)
+	ctx^ = Build_Context {
+		stdout    = stdout,
+		stderr    = stderr,
+		workspace = w,
+	}
+	return ctx, w
+}
+
+@(private = "file")
 expect_stderr :: proc(t: ^testing.T, sb: ^strings.Builder, expected: string) {
 	got := strings.trim_space(strings.to_string(sb^))
 	testing.expect_value(t, got, strings.trim_space(expected))
@@ -128,7 +145,11 @@ test_run_version :: proc(t: ^testing.T) {
 	defer strings.builder_destroy(&sb)
 	w := strings.to_writer(&sb)
 
-	err := run(w, w, {"version"})
+	ctx, work := create_test_context(w, w)
+	defer free(ctx)
+	defer free(work)
+
+	err := run(ctx, {"version"})
 	testing.expect(t, err == nil)
 	testing.expect(
 		t,
@@ -143,7 +164,11 @@ test_run_help :: proc(t: ^testing.T) {
 	defer strings.builder_destroy(&sb)
 	w := strings.to_writer(&sb)
 
-	err := run(w, w, {"help"})
+	ctx, work := create_test_context(w, w)
+	defer free(ctx)
+	defer free(work)
+
+	err := run(ctx, {"help"})
 	testing.expect(t, err == nil)
 	testing.expect_value(t, strings.to_string(sb), usage_text)
 }
@@ -161,8 +186,18 @@ test_run_no_command :: proc(t: ^testing.T) {
 	stdout := strings.to_writer(&stdout_sb)
 	stderr := strings.to_writer(&stderr_sb)
 
-	err_run := run(stdout, stderr, []string{})
-	testing.expect_value(t, err_run, Command_Error.No_Command)
+	ctx, work := create_test_context(stdout, stderr)
+	defer free(ctx)
+	defer free(work)
+
+	err_run := run(ctx, []string{})
+
+	switch err_run {
+	case Command_Error.No_Command:
+	// expected
+	case:
+		testing.expect_value(t, err_run, Command_Error.No_Command)
+	}
 	testing.expect_value(t, strings.to_string(stdout_sb), "")
 	expect_stderr_usage(t, &stderr_sb)
 }
@@ -180,8 +215,18 @@ test_run_invalid_command :: proc(t: ^testing.T) {
 	stdout := strings.to_writer(&stdout_sb)
 	stderr := strings.to_writer(&stderr_sb)
 
-	err_run := run(stdout, stderr, {"foo"})
-	testing.expect(t, err_run == Command_Error.Invalid_Command)
+	ctx, work := create_test_context(stdout, stderr)
+	defer free(ctx)
+	defer free(work)
+
+	err_run := run(ctx, {"foo"})
+
+	switch err_run {
+	case Command_Error.Invalid_Command:
+	// expected
+	case:
+		testing.expect_value(t, err_run, Command_Error.Invalid_Command)
+	}
 	testing.expect_value(t, strings.to_string(stdout_sb), "")
 	expect_stderr_usage(t, &stderr_sb)
 }
@@ -199,8 +244,18 @@ test_run_build_missing_arg :: proc(t: ^testing.T) {
 	stdout := strings.to_writer(&stdout_sb)
 	stderr := strings.to_writer(&stderr_sb)
 
-	err_run := run(stdout, stderr, {"build"})
-	testing.expect_value(t, err_run, Command_Error.Missing_Command_Argument)
+	ctx, work := create_test_context(stdout, stderr)
+	defer free(ctx)
+	defer free(work)
+
+	err_run := run(ctx, {"build"})
+
+	switch err_run {
+	case Command_Error.Missing_Command_Argument:
+	// expected
+	case:
+		testing.expect_value(t, err_run, Command_Error.Missing_Command_Argument)
+	}
 	expect_stderr(t, &stderr_sb, build_usage_text)
 }
 
@@ -217,8 +272,18 @@ test_run_fmt_missing_arg :: proc(t: ^testing.T) {
 	stdout := strings.to_writer(&stdout_sb)
 	stderr := strings.to_writer(&stderr_sb)
 
-	err_run := run(stdout, stderr, {"fmt"})
-	testing.expect_value(t, err_run, Command_Error.Missing_Command_Argument)
+	ctx, work := create_test_context(stdout, stderr)
+	defer free(ctx)
+	defer free(work)
+
+	err_run := run(ctx, {"fmt"})
+
+	switch err_run {
+	case Command_Error.Missing_Command_Argument:
+	// expected
+	case:
+		testing.expect_value(t, err_run, Command_Error.Missing_Command_Argument)
+	}
 	expect_stderr(t, &stderr_sb, fmt_usage_text)
 }
 
@@ -235,9 +300,18 @@ test_run_ls_invalid_arg :: proc(t: ^testing.T) {
 	stdout := strings.to_writer(&stdout_sb)
 	stderr := strings.to_writer(&stderr_sb)
 
-	err_run := run(stdout, stderr, {"ls", "--invalid"})
-	testing.expect_value(t, err_run, Command_Error.Invalid_Command)
+	ctx, work := create_test_context(stdout, stderr)
+	defer free(ctx)
+	defer free(work)
+
+	err_run := run(ctx, {"ls", "--invalid"})
+
+	switch err_run {
+	case Command_Error.Invalid_Command:
+	// expected
+	case:
+		testing.expect_value(t, err_run, Command_Error.Invalid_Command)
+	}
 	expect_stderr(t, &stderr_sb, ls_usage_text)
 }
-
 

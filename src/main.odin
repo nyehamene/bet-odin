@@ -3,6 +3,7 @@ package main
 import "./bet"
 import "core:fmt"
 import "core:io"
+import "core:log"
 import "core:mem"
 import "core:mem/virtual"
 import "core:os"
@@ -39,14 +40,31 @@ main :: proc() {
 	stderr := os.to_writer(os.stderr)
 	defer io.destroy(stderr)
 
-	args := os.args[1:]
+	ctx := create_build_context(stderr, stdout)
+	defer free(ctx)
 
-	if err := run(stdout, stderr, args); err != nil {
+	args := os.args[1:]
+	if err := run(ctx, args); err != nil {
 		os.exit(1)
 	}
 }
 
-run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
+create_build_context :: proc(
+	stderr, stdout: io.Writer,
+	alloc := context.allocator,
+	loc := #caller_location,
+) -> ^Build_Context {
+	ctx := new(Build_Context, alloc, loc)
+	ctx^ = Build_Context {
+		stderr = stderr,
+		stdout = stdout,
+	}
+	return ctx
+}
+
+run :: proc(ctx: ^Build_Context, args: []string) -> Error {
+	stderr := ctx.stderr
+	stdout := ctx.stdout
 
 	cmd, err := parse_commandline_args(args)
 
@@ -70,16 +88,31 @@ run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 			return err
 		}
 
-		w := &bet.Workspace{}
-		bet.workspace_init(w)
-		ctx := &Build_Context{stdout = stdout, stderr = stderr, workspace = w}
+		w := new(bet.Workspace)
+		bet.workspace_init(w, bet.error_handler)
+
+		defer free(w)
 		defer virtual.arena_free_all(&w.arena)
 
-		switch opt in cmd_current.option {
-		case Option_File:      build_file(ctx, opt) or_return
-		case Option_Package:   build_package(ctx, opt) or_return
-		case Option_Workspace: build_workspace(ctx, opt) or_return
+		ctx := new(Build_Context)
+		defer free(ctx)
+
+		ctx^ = Build_Context{
+			stdout = stdout,
+			stderr = stderr,
+			workspace = w,
 		}
+
+		switch opt in cmd_current.option {
+		case Option_Package:   build_package(ctx, opt.path) or_return
+		case Option_Workspace: build_workspace(ctx, opt.path) or_return
+		case Option_File:
+			p := bet.make_workspace_package_unnamed(w) or_return
+			build_file(ctx, p, opt.name) or_return
+		}
+
+		build(ctx) or_return
+		assert(ctx.workspace != nil)
 
 	case Command_Format:
 
@@ -98,6 +131,8 @@ run :: proc(stdout, stderr: io.Writer, args: []string) -> Build_Error {
 		case Option_Package:   format_package(ctx, opt)
 		case Option_Workspace: format_workspace(ctx, opt)
 		}
+
+		format(ctx)
 
 	case Command_LS:
 
@@ -149,14 +184,19 @@ run_test :: proc(t: ^testing.T) {
 			expected_stdout = usage_text
 		},
 		{
-			name = "build ../example/main.bet",
-			args = { "build", "--file", "example/main.bet" },
+			name = "build file example/example.bet",
+			args = { "build", "--file", "example/example.bet" },
+		},
+		{
+			name = "build package example",
+			args = { "build", "--package", "example/bar" },
+		},
+		{
+			name = "build workspace example",
+			args = { "build", "--work", "example/" },
 		},
 	}
 	// odinfmt: enable
-
-	allocator := context.allocator
-	context.allocator = context.temp_allocator
 
 	stdout_sb := strings.builder_make_none()
 	defer strings.builder_destroy(&stdout_sb)
@@ -166,15 +206,16 @@ run_test :: proc(t: ^testing.T) {
 
 	for test_case in test_cases {
 
-		defer free_all(allocator)
 		defer strings.builder_reset(&stdout_sb)
 		defer strings.builder_reset(&stderr_sb)
 
 		stdout := strings.to_writer(&stdout_sb)
 		stderr := strings.to_writer(&stderr_sb)
 
-		run_err := run(stdout, stderr, test_case.args)
+		ctx := create_build_context(stderr, stdout)
+		defer free(ctx)
 
+		run_err := run(ctx, test_case.args)
 		if test_case.expect_error {
 			testing.expect(t, run_err != nil, "build succeeded unexpectedly")
 			continue
