@@ -35,4 +35,4 @@ tasks:
     desc: create an executable
     silent: true
     cmds:
-      - odin build ./src -collection:src=src -out=bet
+      - odin build ./src -out=bet
