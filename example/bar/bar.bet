@@ -1,0 +1,23 @@
+Bar :: component {
+  title:        string
+  description:  string
+  closing_text: string  = "@Copyright. Bar, 2026."
+  heading:      Heading = Heading.h1
+  container:    Tag     : Tag.section
+
+  (container
+    {style: "display: grid; justify-content: center; align-items: center;"}
+    {style: "font-size: 18px"}
+
+    (heading
+      {style: "font-size: 30px"}
+      (title))
+
+    (Tag.P
+      {style: "font-size: 14px"}
+      {style: "color: grey"}
+      "The quick brown fox jumped over the lazy dog!"))
+
+    (description)
+    (closing_text)
+}

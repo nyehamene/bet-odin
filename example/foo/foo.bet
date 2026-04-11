@@ -1,0 +1,51 @@
+bar :: (@import "github.com/example/bar")
+
+Tag :: enum {
+  div
+}
+
+Heading :: bar.Heading
+p       :: bar.Tag.p
+
+Foo :: component {
+  title:       string
+  description: string
+  bar:         Bar
+  heading:     Heading = Heading.h1
+  wrapper:     Tag     : Tag.div
+
+
+  (wrapper
+    (heading
+      (title)))
+
+  (wrapper
+    css
+    { background-color: rgb(127, 127, 127)
+    ; border-color: currentcolor
+    }
+    (description))
+
+  (wrapper
+    css
+    { --bar-color: #f8f8f8
+    ; background-color: var(--bar-color)
+    ; border-color: var(--bar-color)
+    }
+    (bar
+      {style: "display: flex"}
+      @bar.title css
+      { font-size: 24px
+      }
+      @bar.title css [::before]
+      { content: "("
+      ; display: flex
+      ; height: 16px
+      }
+      @bar.title css ["::after"]
+      { content: ")"
+      ; display: flex
+      ; height: 16px
+      }
+      @bar.description{style: "font-size: 20px"}))
+}
