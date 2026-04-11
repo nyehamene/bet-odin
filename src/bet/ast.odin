@@ -25,23 +25,8 @@ ast_new :: proc(w: ^Workspace, pos: Pos, $T: typeid, loc := #caller_location) ->
 	return ptr
 }
 
-Ast_Decl :: struct {
-	pos:     Pos,
-	variant: union #shared_nil {
-		^Ast_Var_Decl,
-	},
-}
-
-Ast_Var_Decl :: struct {
-	using _: Ast_Decl,
-	variant: union #shared_nil {
-		^Ast_Var,
-		^Ast_Doc,
-	},
-}
-
 Ast_Var :: struct {
-	using _:      Ast_Var_Decl,
+	pos:          Pos,
 	type:         Ast_Type,
 	ident:        ^Ast_Ident,
 	expr:         ^Ast_Expr,
@@ -49,9 +34,9 @@ Ast_Var :: struct {
 }
 
 Ast_Doc :: struct {
-	using _: Ast_Var_Decl,
-	ident:   ^Ast_Ident,
-	text:    ^Ast_Literal_Sequence,
+	pos:   Pos,
+	ident: ^Ast_Ident,
+	text:  ^Ast_Literal_Sequence,
 }
 
 Ast_Stmt :: struct {
@@ -86,7 +71,6 @@ Ast_Expr :: struct {
 		^Ast_If_Expr,
 		^Ast_Cond_Expr,
 		^Ast_Call,
-		^Ast_Tag_Expr,
 		^Ast_Element,
 		^Ast_Grouping,
 	},
@@ -94,15 +78,8 @@ Ast_Expr :: struct {
 
 Ast_Type :: union #shared_nil {
 	^Ast_Ident,
-	^Ast_Qualified_Ident,
 	^Ast_Type_Slice,
 	^Ast_Type_Map,
-}
-
-Ast_Qualified_Ident :: struct {
-	pos:        Pos,
-	qualifiers: [dynamic]^Ast_Ident,
-	rhs:        ^Ast_Ident,
 }
 
 Ast_Type_Slice :: struct {
@@ -118,6 +95,7 @@ Ast_Type_Map :: struct {
 
 Ast_Ident :: struct {
 	using base: Ast_Expr,
+	qualifiers: Maybe([dynamic]^Token),
 	token:      Token,
 }
 
@@ -185,10 +163,16 @@ Ast_Cond_Expr_Branch :: struct {
 }
 
 Ast_Call :: struct {
-	using base:   Ast_Expr,
-	callee:       ^Ast_Expr,
-	arguments:    [dynamic]^Ast_Expr,
-	is_directive: bool,
+	using base: Ast_Expr,
+	callee:     ^Ast_Expr,
+	arguments:  [dynamic]^Ast_Call_Arg,
+	builtin:    bool,
+}
+
+Ast_Call_Arg :: struct {
+	pos:   Pos,
+	ident: Maybe(Token),
+	value: ^Ast_Expr,
 }
 
 Ast_Component_Literal :: struct {
@@ -202,20 +186,15 @@ Ast_Field :: struct {
 	type:          Ast_Type,
 	ident:         ^Ast_Ident,
 	default_value: ^Ast_Expr,
-	tag:           ^Ast_Tag_Expr,
+	tag:           ^Ast_Tag,
 	is_immutable:  bool,
 }
 
-Ast_Tag_Expr :: distinct Ast_Call
+Ast_Tag :: distinct Ast_Call
 
 Ast_Enum_Literal :: struct {
 	using base: Ast_Expr,
 	members:    [dynamic]^Ast_Expr,
-}
-
-Ast_Ident_Any :: union #shared_nil {
-	^Ast_Ident,
-	^Ast_Qualified_Ident,
 }
 
 
@@ -254,11 +233,12 @@ Ast_Cond_Element_Branch :: struct {
 }
 
 Ast_Component_Element :: struct {
-	using base: Ast_Element,
-	tag:        Ast_Ident_Any,
-	model:      Maybe(^Ast_Expr),
-	attributes: [dynamic]^Ast_Element_Attribute_List,
-	children:   [dynamic]^Ast_Element,
+	using base:    Ast_Element,
+	model:         Maybe(^Ast_Expr),
+	tag:           ^Ast_Ident,
+	attributes:    [dynamic]^Ast_Element_Attribute_List,
+	children:      [dynamic]^Ast_Element,
+	inline_styles: [dynamic]^Ast_Css_Rule,
 }
 
 
@@ -275,14 +255,21 @@ Ast_Element_Property :: struct {
 }
 
 Ast_Element_Attribute_List :: struct {
-	pos:        Pos,
-	attributes: [dynamic]^Ast_Element_Attribute,
+	pos:           Pos,
+	elem_selector: Maybe(^Ast_Ident),
+	attributes:    [dynamic]^Ast_Element_Attribute,
 }
 
 Ast_Element_Attribute :: struct {
-	pos:   Pos,
-	key:   ^Ast_Attribute_Key,
-	value: ^Ast_Expr,
+	pos:       Pos,
+	namespace: Maybe(^Ast_Attribute_Namespace),
+	key:       ^Ast_Attribute_Key,
+	value:     ^Ast_Expr,
+}
+
+Ast_Attribute_Namespace :: struct {
+	ident:    ^Ast_Ident,
+	selector: Maybe(^Ast_Literal_Sequence),
 }
 
 Ast_Attribute_Key :: struct {
@@ -290,7 +277,6 @@ Ast_Attribute_Key :: struct {
 	variant: union #shared_nil {
 		^Ast_Attribute_Key_String,
 		^Ast_Attribute_Key_Ident,
-		^Ast_Attribute_Key_Namespaced,
 	},
 }
 
@@ -304,17 +290,24 @@ Ast_Attribute_Key_Ident :: struct {
 	token:   Token,
 }
 
-Ast_Attribute_Key_Namespaced :: struct {
-	using _: Ast_Attribute_Key,
-	lhs:     ^Ast_Attribute_Key_Ident,
-	rhs:     ^Ast_Attribute_Key_Ident,
+Ast_Pseudo_Selector :: struct {
+	pos:             Pos,
+	is_double_colon: bool,
+	expr:            ^Ast_Expr,
+}
+
+Ast_Pseudo_Selector_Group :: struct {
+	pos:       Pos,
+	selectors: [dynamic]^Ast_Pseudo_Selector,
 }
 
 Ast_Css_Rule :: struct {
-	using base:   Ast_Expr,
-	parameters:   [dynamic]^Ast_Css_Parameter,
-	properties:   [dynamic]^Ast_Css_Property,
-	nested_rules: [dynamic]^Ast_Css_Rule_Nested,
+	using base:            Ast_Expr,
+	elem_selector:         Maybe(^Ast_Ident),
+	parameters:            [dynamic]^Ast_Css_Parameter,
+	properties:            [dynamic]^Ast_Css_Property,
+	nested_rules:          [dynamic]^Ast_Css_Rule_Nested,
+	pseudo_selector_group: Maybe(^Ast_Pseudo_Selector_Group),
 }
 
 Ast_Css_Rule_Nested :: struct {
@@ -332,10 +325,7 @@ Ast_Css_Parameter :: struct {
 	tag:           ^Ast_Css_Parameter_Tag,
 }
 
-Ast_Css_Parameter_Tag :: struct {
-	pos:       Pos,
-	arguments: [dynamic]^Ast_Expr,
-}
+Ast_Css_Parameter_Tag :: distinct Ast_Tag
 
 Ast_Css_Property :: struct {
 	pos:          Pos,

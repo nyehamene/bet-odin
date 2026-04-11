@@ -6,26 +6,30 @@ Error :: union #shared_nil {
 	os.Error,
 }
 
-Token_Error_Kind :: enum u8 {
-	None = 0,
-	Unterminated_String,
-	Illegal_Char,
-	Invalid_Char,
-	Invalid_Escape_Char,
-	Invalid_Escape_Hex_Literal,
-	Invalid_Escape_Hex_Digit,
-	Invalid_String_Delimiter,
-	Invalid_String_Char,
-	Invalid_Color_Hex_Delimiter,
-	Invalid_Color_Hex_Digit_Width,
-	Invalid_Hex_Digit,
-	Orphan_Carriage_Return,
+error_syntax :: proc {
+	error_syntax_tokenizer,
+	error_syntax_parser,
+	error_syntax_module,
 }
 
-error_syntax :: proc(t: ^Tokenizer, pos: Pos, format: string, args: ..any) {
+error_syntax_tokenizer :: proc(t: ^Tokenizer, pos: Pos, format: string, args: ..any) {
 	assert(t != nil)
-	assert(t.handle_error != nil)
-	t.handle_error(t.filename, pos, format, args)
-	t.error_count += 1
+	error_syntax_context(t.ctx, pos, format, args = args)
+}
+
+error_syntax_parser :: proc(p: ^Parser, pos: Pos, format: string, args: ..any) {
+	assert(p != nil)
+	error_syntax_context(p.ctx, pos, format, args = args)
+}
+
+error_syntax_module :: proc(m: ^Module, pos: Pos, format: string, args: ..any) {
+	assert(m != nil)
+	error_syntax_context(m, pos, format, args = args)
+}
+
+error_syntax_context :: proc(m: ^Context, pos: Pos, format: string, args: ..any) {
+	assert(m != nil)
+	assert(m.error_syntax != nil)
+	m->error_syntax(pos, format, args = args)
 }
 

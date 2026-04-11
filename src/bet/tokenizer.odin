@@ -4,11 +4,9 @@ import "core:unicode/utf8"
 
 Tokenizer :: struct {
 	using pos:                Pos,
-	handle_error:             proc(filename: string, pos: Pos, format: string, args: ..any),
 	data:                     string,
-	filename:                 string,
+	ctx:                      ^Context,
 	current_line_offset:      int,
-	error_count:              int,
 	w:                        int,
 	ch:                       rune,
 	insert_semicolon:         bool,
@@ -51,10 +49,10 @@ get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: Token) {
 		}
 
 	case '=': token.kind = .Assign
-	case ']': token.kind = .Brace_Close
-	case '[': token.kind = .Brace_Open
-	case '}': token.kind = .Bracket_Close
-	case '{': token.kind = .Bracket_Open
+	case ']': token.kind = .Bracket_Close
+	case '[': token.kind = .Bracket_Open
+	case '}': token.kind = .Brace_Close
+	case '{': token.kind = .Brace_Open
 	case '^': token.kind = .Caret
 	case ':': token.kind = .Colon
 	case ',': token.kind = .Comma
@@ -278,7 +276,7 @@ get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: Token) {
 			t.insert_semicolon = false
 			break
 		}
-		if t.ch == '\n' && next_rune(t) == '\\' {
+		if t.ch == '\n' && peek_rune(t) == '\\' {
 			t.insert_semicolon = false
 			break
 		}
@@ -367,21 +365,23 @@ peek_rune :: proc(t: ^Tokenizer) -> (ch: rune) {
 tokenizer_skip_idents :: proc(
 	t: ^Tokenizer,
 	allow_underscore: bool = true,
+	allow_number: bool = true,
 	allow_dash: bool = false,
 ) {
 	for t.offset < len(t.data) {
 		switch t.ch {
 		case 'a' ..= 'z', 'A' ..= 'Z':
 			next_rune(t)
+		case '0' ..= '9':
+			if !allow_number do return
+			next_rune(t)
+		case '_':
+			if !allow_underscore do return
+			next_rune(t)
+		case '-':
+			if !allow_dash do return
+			next_rune(t)
 		case:
-			if allow_underscore && t.ch == '_' {
-				next_rune(t)
-				continue
-			}
-			if allow_dash && t.ch == '-' {
-				next_rune(t)
-				continue
-			}
 			return
 		}
 	}

@@ -1,15 +1,20 @@
 package bet
 
 import "base:runtime"
+import "core:io"
 import "core:mem/virtual"
-import "core:os"
 import "core:path/filepath"
 
 Workspace :: struct {
-	arena:    virtual.Arena,
-	version:  string,
-	packages: [dynamic]^Package,
-	filename: string,
+	arena:           virtual.Arena,
+	packages:        [dynamic]^Package,
+	modules:         [dynamic]^Module,
+	include_paths:   [dynamic]string,
+	package_by_path: map[string]^Package,
+	descriptor:      Maybe(^Module),
+	error_syntax:    Error_Handler,
+	version:         string,
+	filename:        string,
 }
 
 @(require_results)
@@ -23,43 +28,41 @@ workspace_clone_string :: proc(w: ^Workspace, src: string) -> string {
 @(require_results)
 make_workspace_module :: proc(
 	w: ^Workspace,
+	p: ^Package,
 	filename: string,
-	allocator := context.allocator,
+	stdout, stderr: io.Writer,
 	loc := #caller_location,
 ) -> (
-	module: ^Module,
-	err: Error,
+	^Module,
+	Error,
 ) {
 	assert(w != nil)
+	assert(p != nil)
 
-	arena_allocator := virtual.arena_allocator(&w.arena)
+	mod_filename := workspace_clone_string(w, filename)
+	module, module_err := virtual.new(&w.arena, Module)
+	if module_err != nil do return nil, module_err
 
-	qualified_name := get_qualified_name(filename, arena_allocator, loc) or_return
-	module_filename := workspace_clone_string(w, filename)
+	module_init(module, w, p, mod_filename, stdout, stderr)
 
-	module = virtual.new(&w.arena, Module, loc) or_return
-	module_init(module, allocator, loc)
-
-	module.filename = module_filename
-	module.qualified_name = qualified_name
+	append(&w.modules, module)
+	append(&p.modules, module)
 	return module, nil
 }
 
 make_workspace_package_unnamed :: proc(
 	w: ^Workspace,
-	allocator := context.allocator,
 	loc := #caller_location,
 ) -> (
-	p: ^Package,
-	err: Error,
+	^Package,
+	Error,
 ) {
-	return make_workspace_package(w, "", allocator, loc)
+	return make_workspace_package(w, "<implicity>", loc)
 }
 
 make_workspace_package :: proc(
 	w: ^Workspace,
-	filename: string,
-	allocator := context.allocator,
+	path: string,
 	loc := #caller_location,
 ) -> (
 	p: ^Package,
@@ -67,24 +70,9 @@ make_workspace_package :: proc(
 ) {
 	assert(w != nil)
 	p = virtual.new(&w.arena, Package, loc) or_return
-	package_init(p, allocator, loc)
-	p.filename = filename
+	package_init(p, w)
+	p.path = path
+	append(&w.packages, p)
 	return p, nil
-}
-
-get_qualified_name :: proc(
-	name: string,
-	allocator := context.allocator,
-	loc := #caller_location,
-) -> (
-	qualified_name: string,
-	err: Error,
-) {
-	name := name
-	dir := filepath.dir(name)
-	name = filepath.short_stem(name)
-	name = filepath.join({dir, name}, allocator) or_return
-	qualified_name = filepath.replace_path_separators(name, '.', allocator) or_return
-	return qualified_name, nil
 }
 

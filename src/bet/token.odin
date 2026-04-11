@@ -82,7 +82,6 @@ Token_Kind :: enum u8 {
 	Map,
 	If,
 	Cond,
-	Def,
 	Important,
 	Calc,
 
@@ -92,6 +91,7 @@ Token_Kind :: enum u8 {
 
 
 // odinfmt: disable
+@(rodata)
 token_kind_string := [Token_Kind]string{
 	._keyword_start = "",
 	._keyword_end = "",
@@ -155,7 +155,6 @@ token_kind_string := [Token_Kind]string{
 	.Map = "map",
 	.If = "if",
 	.Cond = "cond",
-	.Def = "def",
 	.Important = "important",
 	.Calc = "calc",
 }

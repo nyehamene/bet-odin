@@ -1,10 +1,18 @@
 package bet
 
+Module_Kind :: enum {
+	Normal,
+	Document,
+	Descriptor_Package,
+	Descriptor_Workspace,
+}
+
 Module :: struct {
-	decls:          [dynamic]^Ast_Decl,
-	entry:          [dynamic]^Ast_Stmt,
-	filename:       string,
-	qualified_name: string,
+	using _:        Context,
+	kind:           Module_Kind,
+	decls:          [dynamic]^Ast_Var,
+	docs:           [dynamic]^Ast_Doc,
+	stmts:          [dynamic]^Ast_Stmt,
 	pkg:            ^Package,
 }
 

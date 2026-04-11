@@ -1,9 +1,37 @@
 package bet
 
+import "core:io"
+import "core:mem/virtual"
+import "core:strings"
 import "core:testing"
 
-error_handler_t :: proc(_: string, _: Pos, _: string, _: ..any) {
-	panic("test failed")
+@(private = "file")
+test_tokenizer_context_new :: proc(
+	alloc := context.allocator,
+	loc := #caller_location,
+) -> (^Workspace, ^Module) {
+	w := new(Workspace, alloc, loc)
+	workspace_init(w, error_handler)
+
+	p, err := make_workspace_package_unnamed(w, loc)
+	assert(err == nil)
+
+	out_sb := strings.builder_make_none(alloc, loc)
+	err_sb := strings.builder_make_none(alloc, loc)
+
+	stdout := strings.to_writer(&out_sb)
+	stderr := strings.to_writer(&err_sb)
+
+	module, err_m := make_workspace_module(w, p, "test.bet", stdout, stderr)
+	assert(err_m == nil)
+
+	return w, module
+}
+
+@(private)
+test_context_destroy :: proc(w: ^Workspace) {
+	virtual.arena_free_all(&w.arena)
+	free(w)
 }
 
 @(test)
@@ -21,9 +49,12 @@ test_tokenizer_punctuation :: proc(t: ^testing.T) {
 		Test_Case{expected = .Quo, data = "/"},
 	}
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
+		tokenizer_init(&tk, ctx, test_case.data)
 
 		token := get_token(&tk)
 		testing.expect_value(t, token.kind, test_case.expected)
@@ -51,9 +82,12 @@ test_tokenizer_identifiers :: proc(t: ^testing.T) {
 		Test_Case{expected = .Ident_Dash, data = "--_foo-bar"},
 	}
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
+		tokenizer_init(&tk, ctx, test_case.data)
 
 		token := get_token(&tk)
 		testing.expect_value(t, token.kind, test_case.expected)
@@ -77,9 +111,12 @@ test_tokenizer_keywords :: proc(t: ^testing.T) {
 		Test_Case{expected = .False, data = "false"},
 	}
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
+		tokenizer_init(&tk, ctx, test_case.data)
 
 		token := get_token(&tk)
 		testing.expect_value(t, token.kind, test_case.expected)
@@ -112,9 +149,12 @@ test_tokenizer_numbers :: proc(t: ^testing.T) {
 		Test_Case{expected = .Size, data = "99.5e5px"},
 	}
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
+		tokenizer_init(&tk, ctx, test_case.data)
 
 		token := get_token(&tk)
 		testing.expect_value(t, token.kind, test_case.expected)
@@ -136,11 +176,15 @@ test_tokenizer_strings :: proc(t: ^testing.T) {
 		Test_Case{expected = .String_Line, data = `\\`},
 		Test_Case{expected = .String_Line, data = `\\\\`},
 		Test_Case{expected = .String_Line, data = `\\hellope`},
+		Test_Case{expected = .String_Line, data = `\\ hellope`},
 	}
+
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
 
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
+		tokenizer_init(&tk, ctx, test_case.data)
 
 		token := get_token(&tk)
 		testing.expect_value(t, token.kind, test_case.expected)
@@ -161,9 +205,12 @@ test_tokenizer_color_hex :: proc(t: ^testing.T) {
 		Test_Case{expected = .Color_Hex, data = "#FFFFFF"},
 	}
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	for test_case in test_cases {
 		tk: Tokenizer
-		tokenizer_init(&tk, "test", test_case.data, error_handler_t)
+		tokenizer_init(&tk, ctx, test_case.data)
 
 		token := get_token(&tk)
 		testing.expect_value(t, token.kind, test_case.expected)
@@ -176,8 +223,11 @@ test_tokenizer_comments :: proc(t: ^testing.T) {
 	input := `// this is a comment
 foo`
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	tk: Tokenizer
-	tokenizer_init(&tk, "test", input, error_handler_t)
+	tokenizer_init(&tk, ctx, input)
 
 	token := get_token(&tk)
 	testing.expect_value(t, token.kind, Token_Kind.Ident)
@@ -189,8 +239,11 @@ test_tokenizer_pos :: proc(t: ^testing.T) {
 	input := `
 	foobar`
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	tk: Tokenizer
-	tokenizer_init(&tk, "test", input, error_handler_t)
+	tokenizer_init(&tk, ctx, input)
 
 	token := get_token(&tk)
 
@@ -204,8 +257,11 @@ test_tokenizer_pos :: proc(t: ^testing.T) {
 test_tokenizer_preserve_newline :: proc(t: ^testing.T) {
 	input := "\nfoo"
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	tk: Tokenizer
-	tokenizer_init(&tk, "test", input, error_handler_t, {.Preserve_Newline})
+	tokenizer_init(&tk, ctx, input, {.Preserve_Newline})
 
 	token := get_token(&tk)
 	testing.expect_value(t, token.kind, Token_Kind.Newline)
@@ -216,8 +272,11 @@ test_tokenizer_preserve_newline :: proc(t: ^testing.T) {
 test_tokenizer_auto_semicolon_insertion :: proc(t: ^testing.T) {
 	input := "foo\n"
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	tk: Tokenizer
-	tokenizer_init(&tk, "test", input, error_handler_t, {.Auto_Semicolon_Insertion})
+	tokenizer_init(&tk, ctx, input, {.Auto_Semicolon_Insertion})
 
 	ident := get_token(&tk)
 	testing.expect_value(t, ident.kind, Token_Kind.Ident)
@@ -232,8 +291,11 @@ test_tokenizer_auto_semicolon_insertion :: proc(t: ^testing.T) {
 test_tokenizer_no_preserve_newline :: proc(t: ^testing.T) {
 	input := "\nfoo"
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	tk: Tokenizer
-	tokenizer_init(&tk, "test", input, error_handler_t)
+	tokenizer_init(&tk, ctx, input)
 
 	token := get_token(&tk)
 	testing.expect_value(t, token.kind, Token_Kind.Ident)
@@ -244,8 +306,11 @@ test_tokenizer_no_preserve_newline :: proc(t: ^testing.T) {
 test_tokenizer_no_auto_semicolon_insertion :: proc(t: ^testing.T) {
 	input := "foo\n"
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	tk: Tokenizer
-	tokenizer_init(&tk, "test", input, error_handler_t, {.Preserve_Newline})
+	tokenizer_init(&tk, ctx, input, {.Preserve_Newline})
 
 	ident := get_token(&tk)
 	testing.expect_value(t, ident.kind, Token_Kind.Ident)
@@ -260,14 +325,11 @@ test_tokenizer_no_auto_semicolon_insertion :: proc(t: ^testing.T) {
 test_tokenizer_both_auto_semicolon_insertion_and_preserve_newline_flags :: proc(t: ^testing.T) {
 	input := "foo\n\n"
 
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
 	tk: Tokenizer
-	tokenizer_init(
-		&tk,
-		"test",
-		input,
-		error_handler_t,
-		{.Auto_Semicolon_Insertion, .Preserve_Newline},
-	)
+	tokenizer_init(&tk, ctx, input, {.Auto_Semicolon_Insertion, .Preserve_Newline})
 
 	ident := get_token(&tk)
 	testing.expect_value(t, ident.kind, Token_Kind.Ident)
