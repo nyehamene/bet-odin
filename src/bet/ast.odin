@@ -5,7 +5,7 @@ import "base:runtime"
 import "core:mem/virtual"
 
 @(rodata)
-infer_type := Ast_Ident {
+inferred_type := Ast_Ident {
 	token = Token{text = "<infer_type>"},
 }
 
@@ -25,12 +25,26 @@ ast_new :: proc(w: ^Workspace, pos: Pos, $T: typeid, loc := #caller_location) ->
 	return ptr
 }
 
+Ast_Var_Mut :: struct {
+	using _: Ast_Var,
+	type:  Ast_Type,
+	ident: ^Ast_Ident,
+	expr:  ^Ast_Expr,
+}
+
+Ast_Var_Immut :: struct {
+	using _: Ast_Var,
+	type:  Ast_Type,
+	ident: ^Ast_Ident,
+	expr:  ^Ast_Expr,
+}
+
 Ast_Var :: struct {
-	pos:          Pos,
-	type:         Ast_Type,
-	ident:        ^Ast_Ident,
-	expr:         ^Ast_Expr,
-	is_immutable: bool,
+	pos:     Pos,
+	variant: union #shared_nil {
+		^Ast_Var_Mut,
+		^Ast_Var_Immut,
+	},
 }
 
 Ast_Doc :: struct {
@@ -181,13 +195,28 @@ Ast_Component_Literal :: struct {
 	elements:   [dynamic]^Ast_Element,
 }
 
-Ast_Field :: struct {
+Ast_Field_Mut :: struct {
 	pos:           Pos,
 	type:          Ast_Type,
 	ident:         ^Ast_Ident,
 	default_value: ^Ast_Expr,
 	tag:           ^Ast_Tag,
-	is_immutable:  bool,
+}
+
+Ast_Field_Immut :: struct {
+	pos:           Pos,
+	type:          Ast_Type,
+	ident:         ^Ast_Ident,
+	default_value: ^Ast_Expr,
+	tag:           ^Ast_Tag,
+}
+
+Ast_Field :: struct {
+	pos:     Pos,
+	variant: union #shared_nil {
+		^Ast_Field_Mut,
+		^Ast_Field_Immut,
+	},
 }
 
 Ast_Tag :: distinct Ast_Call

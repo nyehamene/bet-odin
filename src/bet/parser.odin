@@ -1,7 +1,5 @@
 package bet
 
-import "core:log"
-
 Parser :: struct {
 	tokenizer:           Tokenizer,
 	prev_token:          Token,
@@ -116,34 +114,44 @@ parse_package :: proc(p: ^Parser, module: ^Module) -> bool {
 }
 
 parse_var :: proc(p: ^Parser, ident: Token) -> ^Ast_Var {
-	var := ast_new(p.ctx.workspace, ident.pos, Ast_Var)
-	var.ident = ast_new(p.ctx.workspace, ident.pos, Ast_Ident)
-	var.ident.token = ident
+	ident_ptr := ast_new(p.ctx.workspace, ident.pos, Ast_Ident)
+	ident_ptr.token = ident
 
-	if !peek_token(p, .Colon) && !peek_token(p, .Assign) {
-		var.type = parse_type(p)
-		if peek_token(p, .Semicolon) {
-			return var
-		}
+	var_type: Ast_Type = nil
 
+	if peek_token(p, .Colon) || peek_token(p, .Assign) {
+		var_type = &inferred_type
 	} else {
-		var.type = &infer_type
+		var_type = parse_type(p)
 	}
 
-	var.expr, var.is_immutable = parse_var_initr(p)
-	return var
+	return parse_var_initr(p, ident_ptr, var_type)
 }
 
-parse_var_initr :: proc(p: ^Parser) -> (^Ast_Expr, bool) {
+parse_var_initr :: proc(p: ^Parser, ident: ^Ast_Ident, var_type: Ast_Type) -> ^Ast_Var {
+	pos := ident.pos
+
 	#partial switch p.curr_token.kind {
 	case .Colon:
-		immutable := true
 		advance_token(p)
-		return parse_expr(p), immutable
+		inner := ast_new(p.ctx.workspace, pos, Ast_Var_Immut)
+		inner.ident = ident
+		inner.type = var_type
+		inner.expr = parse_expr(p)
+		return (^Ast_Var)(inner)
+	case .Assign:
+		advance_token(p)
+		inner := ast_new(p.ctx.workspace, pos, Ast_Var_Mut)
+		inner.ident = ident
+		inner.type = var_type
+		inner.expr = parse_expr(p)
+		return (^Ast_Var)(inner)
 	case:
-		immutable := false
-		advance_token(p)
-		return parse_expr(p), immutable
+		inner := ast_new(p.ctx.workspace, pos, Ast_Var_Mut)
+		inner.ident = ident
+		inner.type = var_type
+		inner.expr = parse_expr(p)
+		return (^Ast_Var)(inner)
 	}
 }
 
@@ -186,7 +194,7 @@ parse_var_type :: proc(p: ^Parser) -> Ast_Type {
 	pos := p.curr_token.pos
 	expect_token(p, .Colon)
 	if peek_token(p, .Assign) || peek_token(p, .Colon) {
-		return &infer_type
+		return &inferred_type
 	}
 	return parse_type(p)
 }
@@ -602,37 +610,53 @@ parse_field :: proc(p: ^Parser) -> ^Ast_Field {
 	ident := expect_token(p, .Ident)
 	expect_token(p, .Colon)
 
-	field := ast_new(p.ctx.workspace, ident.pos, Ast_Field)
-	field.ident = ast_new(p.ctx.workspace, ident.pos, Ast_Ident)
+	ident_ptr := ast_new(p.ctx.workspace, ident.pos, Ast_Ident)
+	ident_ptr.token = ident
 
-	if !peek_token(p, .Colon) && !peek_token(p, .Assign) {
-		field.type = parse_type(p)
+	field_type: Ast_Type = nil
+
+	if peek_token(p, .Colon) || peek_token(p, .Assign) {
+		field_type = &inferred_type
 	} else {
-		field.type = &infer_type
+		field_type = parse_type(p)
 	}
 
-	expr: ^Ast_Expr
-	immutable := false
+	return parse_field_initr(p, ident_ptr, field_type)
+}
+
+parse_field_initr :: proc(p: ^Parser, ident: ^Ast_Ident, field_type: Ast_Type) -> ^Ast_Field {
+	pos := ident.pos
 
 	#partial switch p.curr_token.kind {
 	case .Colon:
-		expr, immutable = parse_field_initr(p)
+		advance_token(p)
+		inner := ast_new(p.ctx.workspace, pos, Ast_Field_Immut)
+		inner.ident = ident
+		inner.type = field_type
+		inner.default_value = parse_expr(p)
+		if peek_token(p, .Paren_Open) {
+			inner.tag = parse_field_tag(p)
+		}
+		return (^Ast_Field)(inner)
 	case .Assign:
-		expr, immutable = parse_field_initr(p)
+		advance_token(p)
+		inner := ast_new(p.ctx.workspace, pos, Ast_Field_Mut)
+		inner.ident = ident
+		inner.type = field_type
+		inner.default_value = parse_expr(p)
+		if peek_token(p, .Paren_Open) {
+			inner.tag = parse_field_tag(p)
+		}
+		return (^Ast_Field)(inner)
+	case:
+		inner := ast_new(p.ctx.workspace, pos, Ast_Field_Mut)
+		inner.ident = ident
+		inner.type = field_type
+		if peek_token(p, .Paren_Open) {
+			inner.tag = parse_field_tag(p)
+		}
+		return (^Ast_Field)(inner)
 	}
-
-	field.default_value = expr
-	field.is_immutable = immutable
-
-	if peek_token(p, .Paren_Open) {
-		field.tag = parse_field_tag(p)
-	}
-
-	return field
-}
-
-parse_field_initr :: proc(p: ^Parser) -> (^Ast_Expr, bool) {
-	return parse_var_initr(p)
 }
 
 parse_field_value :: proc(p: ^Parser) -> ^Ast_Expr {
@@ -1024,7 +1048,7 @@ parse_css_parameter :: proc(p: ^Parser) -> ^Ast_Css_Parameter {
 	if !peek_token(p, .Assign) {
 		param.type = parse_type(p)
 	} else {
-		param.type = &infer_type
+		param.type = &inferred_type
 	}
 
 	if allow_token(p, .Assign) {
