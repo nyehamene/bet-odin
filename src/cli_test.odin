@@ -23,7 +23,7 @@ create_test_context :: proc(stdout, stderr: io.Writer) -> (^Build_Context, ^bet.
 @(private = "file")
 expect_stderr :: proc(t: ^testing.T, sb: ^strings.Builder, expected: string) {
 	got := strings.trim_space(strings.to_string(sb^))
-	testing.expect_value(t, got, strings.trim_space(expected))
+	testing.expect_value(t, strings.trim_space(got), strings.trim_space(expected))
 }
 
 @(private)
@@ -33,110 +33,142 @@ expect_stderr_usage :: proc(t: ^testing.T, sb: ^strings.Builder) {
 
 @(test)
 test_parse_command_help :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"help"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"help"})
+	err := cmd.err
 	testing.expect(t, err == nil, "expected no error")
-	testing.expect_value(t, cmd, Command_Help{})
+	testing.expect_value(t, cmd.data, Command_Help{})
 }
 
 @(test)
 test_parse_command_version :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"version"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"version"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd, Command_Version{})
+	testing.expect_value(t, cmd.data, Command_Version{})
 }
 
 @(test)
 test_parse_command_invalid :: proc(t: ^testing.T) {
-	_, err := parse_commandline_args({"invalid"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"invalid"})
+	err := cmd.err
 	testing.expect_value(t, err, Command_Error.Invalid_Command)
 }
 
 @(test)
 test_parse_command_empty :: proc(t: ^testing.T) {
-	_, err := parse_commandline_args({})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {})
+	err := cmd.err
 	testing.expect_value(t, err, Command_Error.No_Command)
 }
 
 @(test)
 test_parse_build_file :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"build", "-f", "foo.bet"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"build", "-f", "foo.bet"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_Build).option.(Option_File).name, "foo.bet")
+	testing.expect_value(t, cmd.data.(Command_Build).option.(Option_File).name, "foo.bet")
 }
 
 @(test)
 test_parse_build_file_long :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"build", "--file", "foo.bet"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"build", "--file", "foo.bet"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_Build).option.(Option_File).name, "foo.bet")
+	testing.expect_value(t, cmd.data.(Command_Build).option.(Option_File).name, "foo.bet")
 }
 
 @(test)
 test_parse_build_package :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"build", "-p", "mypkg"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"build", "-p", "mypkg"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_Build).option.(Option_Package).path, "mypkg")
+	testing.expect_value(t, cmd.data.(Command_Build).option.(Option_Package).path, "mypkg")
 }
 
 @(test)
 test_parse_build_package_default :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"build", "-p"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"build", "-p"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_Build).option.(Option_Package).path, ".")
+	testing.expect_value(t, cmd.data.(Command_Build).option.(Option_Package).path, ".")
 }
 
 @(test)
 test_parse_build_workspace :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"build", "-w", "myws"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"build", "-w", "myws"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_Build).option.(Option_Workspace).path, "myws")
+	testing.expect_value(t, cmd.data.(Command_Build).option.(Option_Workspace).path, "myws")
 }
 
 @(test)
 test_parse_build_missing_arg :: proc(t: ^testing.T) {
-	_, err := parse_commandline_args({"build"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"build"})
+	err := cmd.err
 	testing.expect_value(t, err, Command_Error.Missing_Command_Argument)
 }
 
 @(test)
 test_parse_fmt_file :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"fmt", "-f", "foo.bet"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"fmt", "-f", "foo.bet"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_Format).option.(Option_File).name, "foo.bet")
+	testing.expect_value(t, cmd.data.(Command_Format).option.(Option_File).name, "foo.bet")
 }
 
 @(test)
 test_parse_fmt_package :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"fmt", "-p", "mypkg"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"fmt", "-p", "mypkg"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_Format).option.(Option_Package).path, "mypkg")
+	testing.expect_value(t, cmd.data.(Command_Format).option.(Option_Package).path, "mypkg")
 }
 
 @(test)
 test_parse_fmt_workspace :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"fmt", "-w", "myws"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"fmt", "-w", "myws"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_Format).option.(Option_Workspace).path, "myws")
+	testing.expect_value(t, cmd.data.(Command_Format).option.(Option_Workspace).path, "myws")
 }
 
 @(test)
 test_parse_fmt_missing_arg :: proc(t: ^testing.T) {
-	_, err := parse_commandline_args({"fmt"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"fmt"})
+	err := cmd.err
 	testing.expect_value(t, err, Command_Error.Missing_Command_Argument)
 }
 
 @(test)
 test_parse_ls :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"ls"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"ls"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_LS).log_file_path, "")
+	testing.expect_value(t, cmd.data.(Command_LS).log_file_path, "")
 }
 
 @(test)
 test_parse_ls_log :: proc(t: ^testing.T) {
-	cmd, err := parse_commandline_args({"ls", "--log", "debug.log"})
+	cmd := Command{}
+	parse_commandline_args(&cmd, {"ls", "--log", "debug.log"})
+	err := cmd.err
 	testing.expect(t, err == nil)
-	testing.expect_value(t, cmd.(Command_LS).log_file_path, "debug.log")
+	testing.expect_value(t, cmd.data.(Command_LS).log_file_path, "debug.log")
 }
 
 @(test)
@@ -145,11 +177,7 @@ test_run_version :: proc(t: ^testing.T) {
 	defer strings.builder_destroy(&sb)
 	w := strings.to_writer(&sb)
 
-	ctx, work := create_test_context(w, w)
-	defer free(ctx)
-	defer free(work)
-
-	err := run(ctx, {"version"})
+	err := run(w, w, {"version"})
 	testing.expect(t, err == nil)
 	testing.expect(
 		t,
@@ -164,11 +192,7 @@ test_run_help :: proc(t: ^testing.T) {
 	defer strings.builder_destroy(&sb)
 	w := strings.to_writer(&sb)
 
-	ctx, work := create_test_context(w, w)
-	defer free(ctx)
-	defer free(work)
-
-	err := run(ctx, {"help"})
+	err := run(w, w, {"help"})
 	testing.expect(t, err == nil)
 	testing.expect_value(t, strings.to_string(sb), usage_text)
 }
@@ -190,7 +214,7 @@ test_run_no_command :: proc(t: ^testing.T) {
 	defer free(ctx)
 	defer free(work)
 
-	err_run := run(ctx, []string{})
+	err_run := run(stdout, stderr, []string{})
 
 	switch err_run {
 	case Command_Error.No_Command:
@@ -219,7 +243,7 @@ test_run_invalid_command :: proc(t: ^testing.T) {
 	defer free(ctx)
 	defer free(work)
 
-	err_run := run(ctx, {"foo"})
+	err_run := run(stdout, stderr, {"foo"})
 
 	switch err_run {
 	case Command_Error.Invalid_Command:
@@ -248,7 +272,7 @@ test_run_build_missing_arg :: proc(t: ^testing.T) {
 	defer free(ctx)
 	defer free(work)
 
-	err_run := run(ctx, {"build"})
+	err_run := run(stdout, stderr, {"build"})
 
 	switch err_run {
 	case Command_Error.Missing_Command_Argument:
@@ -276,7 +300,7 @@ test_run_fmt_missing_arg :: proc(t: ^testing.T) {
 	defer free(ctx)
 	defer free(work)
 
-	err_run := run(ctx, {"fmt"})
+	err_run := run(stdout, stderr, {"fmt"})
 
 	switch err_run {
 	case Command_Error.Missing_Command_Argument:
@@ -304,7 +328,7 @@ test_run_ls_invalid_arg :: proc(t: ^testing.T) {
 	defer free(ctx)
 	defer free(work)
 
-	err_run := run(ctx, {"ls", "--invalid"})
+	err_run := run(stdout, stderr, {"ls", "--invalid"})
 
 	switch err_run {
 	case Command_Error.Invalid_Command:

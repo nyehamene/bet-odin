@@ -5,7 +5,6 @@ import "core:fmt"
 import "core:io"
 import "core:log"
 import "core:mem"
-import "core:mem/virtual"
 import "core:os"
 import "core:strings"
 import "core:testing"
@@ -40,129 +39,142 @@ main :: proc() {
 	stderr := os.to_writer(os.stderr)
 	defer io.destroy(stderr)
 
-	ctx := create_build_context(stderr, stdout)
-	defer free(ctx)
-
 	args := os.args[1:]
-	if err := run(ctx, args); err != nil {
+	if err := run(stdout, stderr, args); err != nil {
 		os.exit(1)
 	}
 }
 
-create_build_context :: proc(
-	stderr, stdout: io.Writer,
-	alloc := context.allocator,
-	loc := #caller_location,
-) -> ^Build_Context {
-	ctx := new(Build_Context, alloc, loc)
-	ctx^ = Build_Context {
-		stderr = stderr,
-		stdout = stdout,
-	}
-	return ctx
-}
-
-run :: proc(ctx: ^Build_Context, args: []string) -> Error {
-	stderr := ctx.stderr
-	stdout := ctx.stdout
-
-	cmd, err := parse_commandline_args(args)
-
-	if err == .No_Command {
-		fmt.wprintln(stderr, usage_text)
-		return err
-	}
+run :: proc(stdout, stderr: io.Writer, args: []string) -> Error {
+	cmd: Command
+	parse_commandline_args(&cmd, args)
 
 	// odinfmt: disable
-	switch cmd_current in cmd {
-	case Command_Help:    fmt.wprint(stdout, usage_text)
-	case Command_Version: fmt.wprintfln(stdout, "Bet %s", VERSION)
-
-	case Command_Build:
-
-		switch err {
-		case .None: // okay
-		case .No_Command: panic("unreachable")
-		case .Invalid_Command, .Missing_Command_Argument:
-			fmt.wprintln(stderr, build_usage_text)
-			return err
-		}
-
-		w := new(bet.Workspace)
-		bet.workspace_init(w, bet.error_handler)
-
-		defer free(w)
-		defer virtual.arena_free_all(&w.arena)
-
-		ctx := new(Build_Context)
-		defer free(ctx)
-
-		ctx^ = Build_Context{
-			stdout = stdout,
-			stderr = stderr,
-			workspace = w,
-		}
-
-		switch opt in cmd_current.option {
-		case Option_Package:   build_package(ctx, opt.path) or_return
-		case Option_Workspace: build_workspace(ctx, opt.path) or_return
-		case Option_File:
-			p := bet.make_workspace_package_unnamed(w) or_return
-			build_file(ctx, p, opt.name) or_return
-		}
-
-		build(ctx) or_return
-		assert(ctx.workspace != nil)
-
-	case Command_Format:
-
-		switch err {
-		case .None: // okay
-		case .No_Command: panic("unreachable")
-		case .Invalid_Command, .Missing_Command_Argument:
-			fmt.wprintln(stderr, fmt_usage_text)
-			return err
-		}
-
-		ctx := &Format_Context{}
-
-		switch opt in cmd_current.option {
-		case Option_File:      format_file(ctx, opt)
-		case Option_Package:   format_package(ctx, opt)
-		case Option_Workspace: format_workspace(ctx, opt)
-		}
-
-		format(ctx)
-
-	case Command_LS:
-
-		switch err {
-		case .None: // okay
-		case .No_Command: panic("unreachable")
-		case .Invalid_Command, .Missing_Command_Argument:
-			fmt.wprintln(stderr, ls_usage_text)
-			return err
-		}
-
-		ctx := &Language_Server_Context{log_file_path = cmd_current.log_file_path}
-		language_server_start(ctx, cmd_current)
-
-	case:
-		switch err {
-		case .None: // okay
-		case .No_Command: panic("unreachable")
-		case .Invalid_Command, .Missing_Command_Argument:
-			fmt.wprintln(stderr, usage_text)
-			return err
-		}
+	switch data in cmd.data {
+	case Command_Help:    return run_help(&cmd, data, stdout, stderr)
+	case Command_Version: return run_version(&cmd, data, stdout, stderr)
+	case Command_Build:   return run_build(&cmd, data, stdout, stderr)
+	case Command_Format:  return run_format(&cmd, data, stdout, stderr)
+	case Command_LS:      return run_ls(&cmd, data, stdout, stderr)
 	}
 	// odinfmt: enable
 
 	return nil
 }
 
+run_help :: proc(cmd: ^Command, cmd_data: Command_Help, stdout, stderr: io.Writer) -> Error {
+	if err := cmd.err; err != nil do switch err {
+	case .None:
+	case .Invalid_Command, .Missing_Command_Argument, .No_Command:
+		fmt.wprintln(stderr, usage_text)
+		return err
+	}
+
+	fmt.wprint(stdout, usage_text)
+	return nil
+}
+
+run_version :: proc(cmd: ^Command, cmd_data: Command_Version, stdout, stderr: io.Writer) -> Error {
+	if err := cmd.err; err != nil do switch err {
+	case .None:
+	case .Invalid_Command, .Missing_Command_Argument, .No_Command:
+		fmt.wprintln(stderr, usage_text)
+		return err
+	}
+
+	fmt.wprintfln(stdout, "Bet %s", VERSION)
+	return nil
+}
+
+run_build :: proc(cmd: ^Command, cmd_data: Command_Build, stdout, stderr: io.Writer) -> Error {
+
+	if err := cmd.err; err != nil do switch err {
+	case .None:
+	case .No_Command:
+		fmt.wprintln(stderr, usage_text)
+		return err
+	case .Invalid_Command, .Missing_Command_Argument:
+		fmt.wprintln(stderr, build_usage_text)
+		return err
+	}
+
+	w: bet.Workspace
+	bet.workspace_init(&w, bet.error_handler)
+	defer bet.workspace_destroy_arena(&w)
+
+	allocator := bet.ast_allocator(&w)
+	loader: File_Loader
+	loader_init(&loader, allocator)
+	defer loader_destroy_file(&loader)
+
+	ctx := Build_Context {
+		stdout    = stdout,
+		stderr    = stderr,
+		workspace = &w,
+		loader    = &loader,
+	}
+
+	// odinfmt: disable
+	switch opt in cmd_data.option {
+	case Option_Package:   build_package(&ctx, opt.path) or_return
+	case Option_Workspace: build_workspace(&ctx, opt.path) or_return
+	case Option_File:
+		p := bet.make_workspace_package_unnamed(&w) or_return
+		build_file(&ctx, p, opt.name) or_return
+	}
+	// odinfmt: enable
+
+	build(&ctx) or_return
+	assert(ctx.workspace != nil)
+	return nil
+}
+
+run_format :: proc(cmd: ^Command, cmd_data: Command_Format, stdout, stderr: io.Writer) -> Error {
+
+	if err := cmd.err; err != nil do switch err {
+	case .None:
+	case .No_Command:
+		fmt.wprintln(stderr, usage_text)
+		return err
+	case .Invalid_Command, .Missing_Command_Argument:
+		fmt.wprintln(stderr, fmt_usage_text)
+		return err
+	}
+
+	ctx := &Format_Context{}
+
+	switch opt in cmd_data.option {
+	case Option_File:
+		format_file(ctx, opt)
+	case Option_Package:
+		format_package(ctx, opt)
+	case Option_Workspace:
+		format_workspace(ctx, opt)
+	}
+
+	format(ctx)
+	return nil
+}
+
+run_ls :: proc(cmd: ^Command, cmd_data: Command_LS, stdout, stderr: io.Writer) -> Error {
+
+	if err := cmd.err; err != nil do switch err {
+	case .None:
+	case .No_Command:
+		fmt.wprintln(stderr, usage_text)
+		return err
+	case .Invalid_Command, .Missing_Command_Argument:
+		fmt.wprintln(stderr, ls_usage_text)
+		return err
+	}
+
+	ctx := &Language_Server_Context{log_file_path = cmd_data.log_file_path}
+	language_server_start(ctx, cmd_data)
+	return nil
+}
+
 @(test)
-run_test :: proc(t: ^testing.T) {
+test_run :: proc(t: ^testing.T) {
 	Test_Case :: struct {
 		name:            string,
 		expected_stdout: string,
@@ -212,10 +224,8 @@ run_test :: proc(t: ^testing.T) {
 		stdout := strings.to_writer(&stdout_sb)
 		stderr := strings.to_writer(&stderr_sb)
 
-		ctx := create_build_context(stderr, stdout)
-		defer free(ctx)
+		run_err := run(stdout, stderr, test_case.args)
 
-		run_err := run(ctx, test_case.args)
 		if test_case.expect_error {
 			testing.expect(t, run_err != nil, "build succeeded unexpectedly")
 			continue

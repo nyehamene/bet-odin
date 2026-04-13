@@ -15,5 +15,6 @@ Error :: union #shared_nil {
 Build_Error :: enum {
 	None = 0,
 	Parser_Error,
+	Loader_Error,
 }
 

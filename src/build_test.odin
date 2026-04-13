@@ -10,9 +10,9 @@ import "./bet"
 
 @(test)
 test_build_file :: proc(t: ^testing.T) {
-	workspace: bet.Workspace
-	bet.workspace_init(&workspace, bet.error_handler)
-	defer virtual.arena_free_all(&workspace.arena)
+	work: bet.Workspace
+	bet.workspace_init(&work, bet.error_handler)
+	defer virtual.arena_free_all(&work.arena)
 
 	out_sb := strings.builder_make_none()
 	defer strings.builder_destroy(&out_sb)
@@ -23,14 +23,19 @@ test_build_file :: proc(t: ^testing.T) {
 	stdout := strings.to_writer(&out_sb)
 	stderr := strings.to_writer(&err_sb)
 
+	allocator := bet.ast_allocator(&work)
+	loader: File_Loader
+	loader_init(&loader, allocator)
+
 	ctx := Build_Context {
 		stdout    = stdout,
 		stderr    = stderr,
-		workspace = &workspace,
+		workspace = &work,
+		loader    = &loader,
 	}
 
 	p: bet.Package
-	bet.package_init(&p, &workspace)
+	bet.package_init(&p, &work)
 
 	err := build_file(&ctx, &p, "example/example.bet")
 
@@ -45,9 +50,9 @@ test_build_file :: proc(t: ^testing.T) {
 
 @(test)
 test_build_package :: proc(t: ^testing.T) {
-	workspace: bet.Workspace
-	bet.workspace_init(&workspace, bet.error_handler)
-	defer virtual.arena_free_all(&workspace.arena)
+	work: bet.Workspace
+	bet.workspace_init(&work, bet.error_handler)
+	defer virtual.arena_free_all(&work.arena)
 
 	out_sb := strings.builder_make_none()
 	defer strings.builder_destroy(&out_sb)
@@ -58,10 +63,15 @@ test_build_package :: proc(t: ^testing.T) {
 	stdout := strings.to_writer(&out_sb)
 	stderr := strings.to_writer(&err_sb)
 
+	allocator := bet.ast_allocator(&work)
+	loader: File_Loader
+	loader_init(&loader, allocator)
+
 	ctx := Build_Context {
 		stdout    = stdout,
 		stderr    = stderr,
-		workspace = &workspace,
+		workspace = &work,
+		loader    = &loader,
 	}
 
 	err := build_package(&ctx, "example/bar")
@@ -73,11 +83,11 @@ test_build_package :: proc(t: ^testing.T) {
 	}
 
 	testing.expect_value(t, err, nil)
-	testing.expect_value(t, len(workspace.modules), 3)
-	testing.expect_value(t, len(workspace.packages), 1)
-	testing.expect_value(t, len(workspace.packages[0].modules), 3)
+	testing.expect_value(t, len(work.modules), 3)
+	testing.expect_value(t, len(work.packages), 1)
+	testing.expect_value(t, len(work.packages[0].modules), 3)
 
-	descriptor, descriptor_ok := workspace.packages[0].descriptor.?
+	descriptor, descriptor_ok := work.packages[0].descriptor.?
 
 	testing.expect_value(t, descriptor_ok, true)
 	testing.expect_value(t, descriptor.name, "bet.package")
@@ -86,9 +96,9 @@ test_build_package :: proc(t: ^testing.T) {
 
 @(test)
 test_build_workspace :: proc(t: ^testing.T) {
-	workspace: bet.Workspace
-	bet.workspace_init(&workspace, bet.error_handler)
-	defer virtual.arena_free_all(&workspace.arena)
+	work: bet.Workspace
+	bet.workspace_init(&work, bet.error_handler)
+	defer virtual.arena_free_all(&work.arena)
 
 	out_sb := strings.builder_make_none()
 	defer strings.builder_destroy(&out_sb)
@@ -99,10 +109,15 @@ test_build_workspace :: proc(t: ^testing.T) {
 	stdout := strings.to_writer(&out_sb)
 	stderr := strings.to_writer(&err_sb)
 
+	allocator := bet.ast_allocator(&work)
+	loader: File_Loader
+	loader_init(&loader, allocator)
+
 	ctx := Build_Context {
 		stdout    = stdout,
 		stderr    = stderr,
-		workspace = &workspace,
+		workspace = &work,
+		loader    = &loader,
 	}
 
 	err := build_workspace(&ctx, "example/")
@@ -114,21 +129,21 @@ test_build_workspace :: proc(t: ^testing.T) {
 	}
 
 	testing.expect_value(t, err, nil)
-	testing.expect_value(t, len(workspace.packages), 3)
+	testing.expect_value(t, len(work.packages), 3)
 
-	testing.expect_value(t, workspace.packages[0].path, "example/foo")
-	testing.expect_value(t, len(workspace.packages[0].modules), 2)
-	pkg_foo_desc, pkg_foo_has_desc := workspace.packages[0].descriptor.?
+	testing.expect_value(t, work.packages[0].path, "example/foo")
+	testing.expect_value(t, len(work.packages[0].modules), 2)
+	pkg_foo_desc, pkg_foo_has_desc := work.packages[0].descriptor.?
 	testing.expect_value(t, pkg_foo_has_desc, true)
 
-	testing.expect_value(t, workspace.packages[1].path, "example/bar")
-	testing.expect_value(t, len(workspace.packages[1].modules), 3)
-	pkg_bar_desc, pkg_bar_has_desc := workspace.packages[1].descriptor.?
+	testing.expect_value(t, work.packages[1].path, "example/bar")
+	testing.expect_value(t, len(work.packages[1].modules), 3)
+	pkg_bar_desc, pkg_bar_has_desc := work.packages[1].descriptor.?
 	testing.expect_value(t, pkg_bar_has_desc, true)
 
-	testing.expect_value(t, workspace.packages[2].path, "example")
-	testing.expect_value(t, len(workspace.packages[2].modules), 1)
-	pkg_example_desc, pkg_example_has_desc := workspace.packages[2].descriptor.?
+	testing.expect_value(t, work.packages[2].path, "example")
+	testing.expect_value(t, len(work.packages[2].modules), 1)
+	pkg_example_desc, pkg_example_has_desc := work.packages[2].descriptor.?
 	testing.expect_value(t, pkg_example_has_desc, false)
 }
 

@@ -3,14 +3,12 @@ package bet
 import "base:runtime"
 import "core:io"
 import "core:mem/virtual"
-import "core:path/filepath"
 
 Workspace :: struct {
 	arena:           virtual.Arena,
 	packages:        [dynamic]^Package,
 	modules:         [dynamic]^Module,
 	include_paths:   [dynamic]string,
-	package_by_path: map[string]^Package,
 	descriptor:      Maybe(^Module),
 	error_syntax:    Error_Handler,
 	version:         string,
@@ -76,3 +74,6 @@ make_workspace_package :: proc(
 	return p, nil
 }
 
+workspace_destroy_arena :: proc(work: ^Workspace) {
+	virtual.arena_free_all(&work.arena)
+}

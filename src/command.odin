@@ -1,5 +1,7 @@
 package main
 
+import "base:intrinsics"
+
 Command_Error :: enum {
 	None = 0,
 	No_Command,
@@ -23,56 +25,48 @@ Command_Help :: struct {}
 
 Command_Version :: struct {}
 
-Command :: union {
-	Command_Build,
-	Command_Format,
-	Command_LS,
-	Command_Help,
-	Command_Version,
+Command :: struct {
+	err:  Command_Error,
+	data: union {
+		Command_Build,
+		Command_Format,
+		Command_LS,
+		Command_Help,
+		Command_Version,
+	},
 }
 
-parse_commandline_args :: proc(args: []string) -> (cmd: Command, err: Command_Error) {
+parse_commandline_args :: proc(cmd: ^Command, args: []string) {
 	if len(args) == 0 {
-		return nil, .No_Command
+		cmd.data = Command_Help{}
+		cmd.err = .No_Command
+		return
 	}
 
+	// odinfmt: disable
 	switch args[0] {
-	case "help":
-		return Command_Help{}, nil
-	case "version":
-		return Command_Version{}, nil
-	case "build":
-		c := Command_Build{}
-		cmd = c
-		parse_build_command(&c, args[1:]) or_return
-		return c, nil
-	case "fmt":
-		c := Command_Format{}
-		cmd = c
-		parse_format_command(&c, args[1:]) or_return
-		return c, nil
-	case "ls":
-		c := Command_LS{}
-		cmd = c
-		parse_language_server_command(&c, args[1:]) or_return
-		return c, nil
-	case:
-		return nil, .Invalid_Command
+	case "help":    cmd.data = Command_Help{}
+	case "version": cmd.data = Command_Version{}
+	case "build":   cmd.data, cmd.err = parse_build_command(args[1:])
+	case "fmt":     cmd.data, cmd.err = parse_format_command(args[1:])
+	case "ls":      cmd.data, cmd.err = parse_language_server_command(args[1:])
+	case:           cmd.data, cmd.err = Command_Help{}, .Invalid_Command
 	}
+	// odinfmt: enable
 }
 
-parse_build_command :: proc(cmd: ^Command_Build, args: []string) -> Command_Error {
-	assert(cmd != nil)
+parse_build_command :: proc(args: []string) -> (Command_Build, Command_Error) {
+	cmd := Command_Build{}
 
 	if len(args) == 0 {
-		return .Missing_Command_Argument
+		return cmd, .Missing_Command_Argument
 	}
 
 	option: Option
 	switch args[0] {
 	case "-f", "--file":
 		if len(args) < 2 {
-			return .Missing_Command_Argument
+			return cmd, .Missing_Command_Argument
 		}
 		filename := args[1]
 		option = Option_File {
@@ -100,22 +94,22 @@ parse_build_command :: proc(cmd: ^Command_Build, args: []string) -> Command_Erro
 		}
 	}
 
-	cmd^ = Command_Build{option}
-	return nil
+	cmd.option = option
+	return cmd, nil
 }
 
-parse_format_command :: proc(cmd: ^Command_Format, args: []string) -> Command_Error {
-	assert(cmd != nil)
+parse_format_command :: proc(args: []string) -> (Command_Format, Command_Error) {
+	cmd := Command_Format{}
 
 	if len(args) == 0 {
-		return .Missing_Command_Argument
+		return cmd, .Missing_Command_Argument
 	}
 
 	option: Option
 	switch args[0] {
 	case "-f", "--file":
 		if len(args) < 2 {
-			return .Missing_Command_Argument
+			return cmd, .Missing_Command_Argument
 		}
 		filename := args[1]
 		option = Option_File {
@@ -143,26 +137,27 @@ parse_format_command :: proc(cmd: ^Command_Format, args: []string) -> Command_Er
 		}
 	}
 
-	cmd^ = Command_Format{option}
-	return nil
+	cmd.option = option
+	return cmd, nil
 }
 
-parse_language_server_command :: proc(cmd: ^Command_LS, args: []string) -> Command_Error {
-	assert(cmd != nil)
+parse_language_server_command :: proc(args: []string) -> (Command_LS, Command_Error) {
+	cmd := Command_LS{}
 
 	if len(args) == 0 {
-		return nil
+		return cmd, nil
 	}
 
 	switch args[0] {
 	case "--log":
 		if len(args) < 2 {
-			return .Missing_Command_Argument
+			return cmd, .Missing_Command_Argument
 		}
 		cmd.log_file_path = args[1]
 	case:
-		return .Invalid_Command
+		return cmd, .Invalid_Command
 	}
-	return nil
+
+	return cmd, nil
 }
 

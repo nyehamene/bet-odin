@@ -5,12 +5,12 @@ import "core:io"
 import "core:log"
 import "core:os"
 import "core:path/filepath"
-import "core:strings"
 
 import "./bet"
 
 Build_Context :: struct {
 	stderr, stdout: io.Writer,
+	loader:         ^Loader,
 	workspace:      ^bet.Workspace,
 }
 
@@ -25,10 +25,10 @@ build_file :: proc(
 	assert(p != nil)
 	assert(filename != "")
 
-	w := ctx.workspace
-	assert(w != nil)
+	work := ctx.workspace
+	assert(work != nil)
 
-	module, err := bet.make_workspace_module(w, p, filename, ctx.stdout, ctx.stderr, loc)
+	module, err := bet.make_workspace_module(work, p, filename, ctx.stdout, ctx.stderr, loc)
 
 	if module.name == "bet.package" {
 		module.kind = .Descriptor_Package
@@ -41,25 +41,21 @@ build_file :: proc(
 build_package :: proc(ctx: ^Build_Context, path: string, loc := #caller_location) -> Error {
 	assert(ctx != nil)
 	assert(path != "")
-	assert(ctx.workspace != nil)
 
+	loader := ctx.loader
+	assert(loader != nil)
+
+	work := ctx.workspace
+	assert(work != nil)
+
+	paths := loader->list(path)
+	p := bet.make_workspace_package(work, path) or_return
 	err: Error
-	p := bet.make_workspace_package(ctx.workspace, path) or_return
 
-	files := os.read_directory_by_path(path, 0, context.temp_allocator) or_return
-	defer free_all(context.temp_allocator)
-
-	allocator := bet.ast_allocator(ctx.workspace)
-	for file in files {
-
-		if file.type != .Regular do continue
-		if !strings.ends_with(file.name, ".bet") && file.name != "bet.package" {
-			continue
-		}
-
-		file_path := strings.clone(file.fullpath, allocator)
-		err_build := build_file(ctx, p, file_path, loc)
-		if err_build != nil do if err == nil do err = err_build
+	for mod_path in paths {
+		err_b := build_file(ctx, p, mod_path, loc)
+		// return last error
+		if err_b != nil do if err == nil do err = err_b
 	}
 
 	return nil if err == nil else err
@@ -68,36 +64,36 @@ build_package :: proc(ctx: ^Build_Context, path: string, loc := #caller_location
 build_workspace :: proc(ctx: ^Build_Context, path: string, loc := #caller_location) -> Error {
 	assert(ctx != nil)
 	assert(path != "")
-	assert(ctx.workspace != nil)
+
+	loader := ctx.loader
+	assert(loader != nil)
 
 	work := ctx.workspace
+	assert(work != nil)
+
 	work_path := filepath.join({path, "bet.work"}, context.temp_allocator) or_return
-	work_data := os.read_entire_file_from_path(work_path, context.temp_allocator, loc) or_return
+	defer free_all(context.temp_allocator)
+
+	work_data, ok := loader->load(work_path)
+	if !ok do return .Loader_Error
 
 	allocator := bet.ast_allocator(work)
-
 	pkg := new(bet.Package, allocator, loc)
 	bet.package_init(pkg, work)
+	assert(pkg.workspace == work)
 
 	work_module, err_mod := bet.make_workspace_module(work, pkg, work_path, ctx.stdout, ctx.stderr)
 	work_module.kind = .Descriptor_Workspace
 	work.descriptor = work_module
 
-	assert(pkg.workspace != nil)
+	if err_mod != nil do return err_mod
 
-	if err_mod != nil {
-		return err_mod
-	}
-
+	err: Error
 	p: bet.Parser
 	bet.parser_init(&p, work_module, string(work_data)) or_return
 	bet.parse_work(&p, work_module)
 
-	err: Error
-
 	for include_path in work_module.workspace.include_paths {
-		log.debug(path, include_path)
-
 		pkg_path, err_path := filepath.join({path, include_path}, bet.ast_allocator(work))
 
 		if err_path != nil {
@@ -114,11 +110,13 @@ build_workspace :: proc(ctx: ^Build_Context, path: string, loc := #caller_locati
 
 build :: proc(ctx: ^Build_Context, loc := #caller_location) -> Error {
 	assert(ctx != nil)
-	assert(ctx.workspace != nil)
+
+	work := ctx.workspace
+	assert(work != nil)
 
 	err: Error
 
-	for module in ctx.workspace.modules {
+	for module in work.modules {
 		assert(module.pkg != nil)
 		module_err := build_module(ctx, module, loc)
 		if module_err != nil do if err == nil do err = module_err
@@ -130,22 +128,27 @@ build :: proc(ctx: ^Build_Context, loc := #caller_location) -> Error {
 @(require_results)
 build_module :: proc(ctx: ^Build_Context, module: ^bet.Module, loc := #caller_location) -> Error {
 	assert(ctx != nil)
-	assert(ctx.workspace != nil)
 	assert(module != nil)
-	assert(module.pkg != nil)
+
+	work := ctx.workspace
+	assert(work != nil)
+
+	pkg := module.pkg
+	assert(pkg != nil)
+
+	loader := ctx.loader
+	assert(loader != nil)
 
 	filename := module.filename
-	data := os.read_entire_file_from_path(filename, context.temp_allocator, loc) or_return
-	defer free_all(context.temp_allocator)
+	assert(filename != "")
+
+	data, ok := loader->load(filename)
+	if !ok do return .Loader_Error
 
 	p: bet.Parser
-	bet.parser_init(&p, module, string(data)) or_return
-	ok := bet.parse_module(&p, module)
-
-	if !ok {
-		log.debugf("%s errors in module %s: %d", module.pkg.name, module.name, module.error_count)
-		return Build_Error.Parser_Error
-	}
+	bet.parser_init(&p, module, data) or_return
+	ok = bet.parse_module(&p, module)
+	if !ok do return .Parser_Error
 
 	return nil
 }
