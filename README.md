@@ -53,6 +53,10 @@ task test
 task test-watch
 ```
 
+## Grammar Definition
+
+The language grammar is defined in a separate repository: [better-template-grammar](https://github.com/nyehamene/better-template-grammar)
+
 ## Template Syntax
 
 Bet uses a simple component-based syntax:
