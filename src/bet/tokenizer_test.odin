@@ -9,7 +9,10 @@ import "core:testing"
 test_tokenizer_context_new :: proc(
 	alloc := context.allocator,
 	loc := #caller_location,
-) -> (^Workspace, ^Module) {
+) -> (
+	^Workspace,
+	^Module,
+) {
 	w := new(Workspace, alloc, loc)
 	workspace_init(w, error_handler)
 
@@ -46,7 +49,8 @@ test_tokenizer_punctuation :: proc(t: ^testing.T) {
 		Test_Case{expected = .Mod, data = "%"},
 		Test_Case{expected = .Mul, data = "*"},
 		Test_Case{expected = .Sub, data = "-"},
-		Test_Case{expected = .Quo, data = "/"},
+		Test_Case{expected = .Slash_F, data = "/"},
+		Test_Case{expected = .Quote, data = "'"},
 	}
 
 	w, ctx := test_tokenizer_context_new()
@@ -92,6 +96,29 @@ test_tokenizer_identifiers :: proc(t: ^testing.T) {
 		token := get_token(&tk)
 		testing.expect_value(t, token.kind, test_case.expected)
 		testing.expect_value(t, token.text, test_case.data)
+	}
+}
+
+@(test)
+test_tokenizer_keyword :: proc(t: ^testing.T) {
+	Test_Case :: struct {
+		expected: Token_Kind,
+		data:     string,
+		text:     string,
+	}
+
+	test_cases := []Test_Case{Test_Case{expected = .Keyword, data = "'foo", text = "'foo"}}
+
+	w, ctx := test_tokenizer_context_new()
+	defer test_context_destroy(w)
+
+	for test_case in test_cases {
+		tk: Tokenizer
+		tokenizer_init(&tk, ctx, test_case.data)
+
+		token := get_token(&tk)
+		testing.expect_value(t, token.kind, test_case.expected)
+		testing.expect_value(t, token.text, test_case.text)
 	}
 }
 

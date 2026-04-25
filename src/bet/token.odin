@@ -36,7 +36,8 @@ Token_Kind :: enum u8 {
 	Semicolon,
 	Vertical_Bar,
 
-	Quo,
+	Quote, // '
+	Slash_F,
 
 	Ampersand,   // &
 	At,          // @
@@ -68,6 +69,7 @@ Token_Kind :: enum u8 {
 	// identifier
 	Ident,
 	Ident_Dash,
+	Keyword,
 
 	// keywords
 	_keyword_start,
@@ -122,8 +124,9 @@ token_kind_string := [Token_Kind]string{
 	.Paren_Open = "(",
 	.Semicolon = ";",
 	.Vertical_Bar = "|",
-	.Quo = "/",
+	.Slash_F = "/",
 	.At = "@",
+	.Quote = "'",
 	.Ampersand = "&",
 	.Bang = "!",
 	.Dollar_Sign = "$",
@@ -149,6 +152,7 @@ token_kind_string := [Token_Kind]string{
 
 	.Ident = "identifier",
 	.Ident_Dash = "css custom property",
+	.Keyword = "keyword",
 
 	.Component = "component",
 	.Current_Color = "currentcolor",

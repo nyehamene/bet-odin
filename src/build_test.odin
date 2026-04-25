@@ -83,9 +83,9 @@ test_build_package :: proc(t: ^testing.T) {
 	}
 
 	testing.expect_value(t, err, nil)
-	testing.expect_value(t, len(work.modules), 3)
+	testing.expect_value(t, len(work.modules), 2)
 	testing.expect_value(t, len(work.packages), 1)
-	testing.expect_value(t, len(work.packages[0].modules), 3)
+	testing.expect_value(t, len(work.packages[0].modules), 2)
 
 	descriptor, descriptor_ok := work.packages[0].descriptor.?
 
@@ -132,12 +132,12 @@ test_build_workspace :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(work.packages), 3)
 
 	testing.expect_value(t, work.packages[0].path, "example/foo")
-	testing.expect_value(t, len(work.packages[0].modules), 2)
+	testing.expect_value(t, len(work.packages[0].modules), 3)
 	pkg_foo_desc, pkg_foo_has_desc := work.packages[0].descriptor.?
 	testing.expect_value(t, pkg_foo_has_desc, true)
 
 	testing.expect_value(t, work.packages[1].path, "example/bar")
-	testing.expect_value(t, len(work.packages[1].modules), 3)
+	testing.expect_value(t, len(work.packages[1].modules), 2)
 	pkg_bar_desc, pkg_bar_has_desc := work.packages[1].descriptor.?
 	testing.expect_value(t, pkg_bar_has_desc, true)
 

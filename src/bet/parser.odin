@@ -21,13 +21,14 @@ debug_parser :: proc(p: ^Parser, end := false, loc := #caller_location) {
 	filename = filepath.base(filename)
 	label := "END  " if end else "START"
 	log.debugf(
-		"%s (%d/%d) %s [%v:%d] %q",
+		"%s (%d/%d) %s [%v:%d] %v %q",
 		filename,
 		token.line,
 		token.column,
 		label,
 		loc.procedure,
 		loc.line,
+		token.kind,
 		token.text,
 	)
 }
@@ -325,17 +326,19 @@ parse_primary_expr :: proc(p: ^Parser) -> ^Ast_Expr {
 	     .Number_Oct,
 	     .Size,
 	     .Color_Hex,
-	     .Current_Color:
+	     .Current_Color,
+	     .Keyword:
 		advance_token(p)
 
 	case .String_Line, .String_Line_Template:
+		advance_token(p)
+
 		lines: [dynamic]^Ast_Literal
 		lines.allocator = ast_allocator(p.ctx.workspace)
 		line := ast_new(p.ctx.workspace, pos, Ast_Literal)
 		line.token = token
 		append(&lines, line)
 
-		advance_token(p)
 		for allow_token(p, .String_Line) || allow_token(p, .String_Line_Template) {
 			line = ast_new(p.ctx.workspace, pos, Ast_Literal)
 			line.token = p.prev_token
@@ -457,7 +460,7 @@ parse_cond_expr :: proc(p: ^Parser, open: Token) -> ^Ast_Cond_Expr {
 	branch := parse_cond_expr_case(p)
 	append(&expr.branches, branch)
 
-	for !peek_token(p, .Paren_Close) {
+	for !peek_token(p, .Paren_Close) && !peek_token(p, .EOF) {
 		branch = parse_cond_expr_case(p)
 		append(&expr.branches, branch)
 	}
@@ -710,21 +713,24 @@ parse_field :: proc(p: ^Parser) -> ^Ast_Field {
 	ident := expect_token(p, .Ident)
 	expect_token(p, .Colon)
 
-	ident_ptr := ast_new(p.ctx.workspace, ident.pos, Ast_Ident)
-	ident_ptr.token = ident
-
 	field_type: Ast_Type = nil
 
 	if !peek_token(p, .Colon) && !peek_token(p, .Assign) {
 		field_type = parse_type(p)
 	}
 
-	return parse_field_initr(p, ident_ptr, field_type)
+	return parse_field_initr(p, ident, field_type)
 }
 
-parse_field_initr :: proc(p: ^Parser, ident: ^Ast_Ident, field_type: Ast_Type) -> ^Ast_Field {
-	pos := ident.pos
+parse_field_initr :: proc(p: ^Parser, field_ident: Token, field_type: Ast_Type) -> ^Ast_Field {
+	debug(p)
+	defer debug(p, end = true)
+
+	pos := field_ident.pos
 	field: ^Ast_Field
+
+	ident := ast_new(p.ctx.workspace, pos, Ast_Ident)
+	ident.token = field_ident
 
 	create_field :: proc($T: typeid, p: ^Parser, ident: ^Ast_Ident, type: Ast_Type) -> ^T {
 		pos := ident.pos
@@ -751,7 +757,7 @@ parse_field_initr :: proc(p: ^Parser, ident: ^Ast_Ident, field_type: Ast_Type) -
 		field = create_field(Ast_Field_Mut, p, ident, field_type)
 	}
 
-	if peek_token(p, .At) {
+	if peek_token(p, .Quote) {
 		field.tag = parse_field_tag(p)
 	}
 
@@ -759,6 +765,8 @@ parse_field_initr :: proc(p: ^Parser, ident: ^Ast_Ident, field_type: Ast_Type) -
 }
 
 parse_field_value :: proc(p: ^Parser) -> ^Ast_Expr {
+	debug(p)
+	defer debug(p, end = true)
 	return parse_expr(p)
 }
 
@@ -775,6 +783,9 @@ parse_basic_expr :: proc(p: ^Parser) -> ^Ast_Expr {
 }
 
 parse_element :: proc(p: ^Parser) -> ^Ast_Element {
+	debug(p)
+	defer debug(p, end = true)
+
 	#partial switch p.curr_token.kind {
 	case .String, .String_Template:
 		return parse_string_element(p)
@@ -784,18 +795,28 @@ parse_element :: proc(p: ^Parser) -> ^Ast_Element {
 
 	case .Paren_Open:
 		open := advance_token(p)
-		if peek_token(p, .If) do return parse_if_element(p, open)
-		if peek_token(p, .Cond) do return parse_cond_element(p, open)
-		if peek_token(p, .Ident) do return parse_component_element(p, open)
+
+		// odinfmt: disable
+		#partial switch p.curr_token.kind {
+		case .If:    return parse_if_element(p, open)
+		case .Cond:  return parse_cond_element(p, open)
+		case:        return parse_component_element(p, open)
+		}
+		// odinfmt: enable
+
+	case:
+		token := advance_token(p)
+		error_syntax(p, token.pos, "expected element, got %q %v", token.text, token.kind)
+		advance_token(p)
 	}
 
-	token := advance_token(p)
-	error_syntax(p, token.pos, "expected element, got %q", token.text)
-	advance_token(p)
 	return nil
 }
 
 parse_string_element :: proc(p: ^Parser) -> ^Ast_String_Element {
+	debug(p)
+	defer debug(p, end = true)
+
 	str := advance_token(p)
 	assert(str.kind == .String || str.kind == .String_Template)
 
@@ -811,6 +832,9 @@ parse_string_element :: proc(p: ^Parser) -> ^Ast_String_Element {
 }
 
 parse_string_line_element :: proc(p: ^Parser) -> ^Ast_String_Element {
+	debug(p)
+	defer debug(p, end = true)
+
 	line := advance_token(p)
 	assert(line.kind == .String_Line || line.kind == .String_Line_Template)
 
@@ -833,6 +857,9 @@ parse_string_line_element :: proc(p: ^Parser) -> ^Ast_String_Element {
 }
 
 parse_cond_element_case :: proc(p: ^Parser) -> ^Ast_Cond_Element_Branch {
+	debug(p)
+	defer debug(p, end = true)
+
 	pos := p.curr_token.pos
 	branch := ast_new(p.ctx.workspace, pos, Ast_Cond_Element_Branch)
 	branch.selector = parse_basic_expr(p)
@@ -841,6 +868,9 @@ parse_cond_element_case :: proc(p: ^Parser) -> ^Ast_Cond_Element_Branch {
 }
 
 parse_cond_element :: proc(p: ^Parser, open: Token) -> ^Ast_Cond_Element {
+	debug(p)
+	defer debug(p, end = true)
+
 	elem := ast_new(p.ctx.workspace, open.pos, Ast_Cond_Element)
 	elem.branches.allocator = ast_allocator(p.ctx.workspace)
 
@@ -850,7 +880,7 @@ parse_cond_element :: proc(p: ^Parser, open: Token) -> ^Ast_Cond_Element {
 	branch := parse_cond_element_case(p)
 	append(&elem.branches, branch)
 
-	for !peek_token(p, .Paren_Close) {
+	for !peek_token(p, .Paren_Close) && !peek_token(p, .EOF) {
 		branch = parse_cond_element_case(p)
 		append(&elem.branches, branch)
 	}
@@ -874,7 +904,13 @@ parse_if_element :: proc(p: ^Parser, open: Token) -> ^Ast_If_Element {
 	return elem
 }
 
-parse_component_tag :: proc(p: ^Parser) -> ^Ast_Ident {
+parse_component_tag :: proc(p: ^Parser) -> ^Ast_Expr {
+	debug(p)
+	defer debug(p, end = true)
+
+	if peek_token(p, .Keyword) {
+		return parse_primary_expr(p)
+	}
 	return parse_qual_ident(p)
 }
 
@@ -886,10 +922,16 @@ parse_element_model :: proc(p: ^Parser) -> ^Ast_Ident {
 }
 
 parse_attribute_value :: proc(p: ^Parser) -> ^Ast_Expr {
+	debug(p)
+	defer debug(p, end = true)
+
 	return parse_field_value(p)
 }
 
 parse_attribute_key :: proc(p: ^Parser) -> ^Ast_Attribute_Key {
+	debug(p)
+	defer debug(p, end = true)
+
 	token := p.curr_token
 
 	#partial switch token.kind {
@@ -921,6 +963,9 @@ parse_attribute_key_ident :: proc(p: ^Parser, kind: Token_Kind) -> ^Ast_Attribut
 }
 
 parse_attribute :: proc(p: ^Parser) -> ^Ast_Element_Attribute {
+	debug(p)
+	defer debug(p, end = true)
+
 	pos := p.curr_token.pos
 	attr := ast_new(p.ctx.workspace, pos, Ast_Element_Attribute)
 	attr.key = parse_attribute_key(p)
@@ -936,12 +981,15 @@ parse_attribute_group :: proc(
 	p: ^Parser,
 	elem_selector: Maybe(^Ast_Ident),
 ) -> ^Ast_Element_Attribute_List {
+	debug(p)
+	defer debug(p, end = true)
+
 	attr_list := ast_new(p.ctx.workspace, p.curr_token.pos, Ast_Element_Attribute_List)
 	attr_list.elem_selector = elem_selector
 	attr_list.attributes.allocator = ast_allocator(p.ctx.workspace)
 
 	expect_token(p, .Brace_Open)
-	for p.curr_token.kind != .Brace_Close && p.curr_token.kind != .EOF {
+	for !peek_token(p, .Brace_Close) && !peek_token(p, .EOF) {
 		attr := parse_attribute(p)
 		append(&attr_list.attributes, attr)
 		allow_token(p, .Comma)
@@ -952,6 +1000,9 @@ parse_attribute_group :: proc(
 }
 
 parse_component_element :: proc(p: ^Parser, open: Token) -> ^Ast_Component_Element {
+	debug(p)
+	defer debug(p, end = true)
+
 	elem := ast_new(p.ctx.workspace, open.pos, Ast_Component_Element)
 	elem.attributes.allocator = ast_allocator(p.ctx.workspace)
 	elem.children.allocator = ast_allocator(p.ctx.workspace)
@@ -975,6 +1026,9 @@ parse_component_element :: proc(p: ^Parser, open: Token) -> ^Ast_Component_Eleme
 
 parse_child :: proc(p: ^Parser, elem: ^Ast_Component_Element) {
 	assert(elem != nil)
+
+	debug(p)
+	defer debug(p, end = true)
 
 	parse_child_attribute_group :: proc(
 		p: ^Parser,
@@ -1066,10 +1120,15 @@ parse_css_block :: proc(p: ^Parser, rule: ^Ast_Css_Rule) {
 }
 
 parse_elem_selector :: proc(p: ^Parser) -> ^Ast_Ident {
+	debug(p)
+	defer debug(p, end = true)
 	return parse_qual_ident(p)
 }
 
 parse_pseudo_selector :: proc(p: ^Parser) -> ^Ast_Pseudo_Selector {
+	debug(p)
+	defer debug(p, end = true)
+
 	pos := p.curr_token.pos
 
 	#partial switch p.curr_token.kind {
@@ -1124,6 +1183,9 @@ parse_pseudo_selector_group :: proc(p: ^Parser) -> ^Ast_Pseudo_Selector_Group {
 }
 
 parse_inline_css :: proc(p: ^Parser, elem_selector: Maybe(^Ast_Ident)) -> ^Ast_Css_Rule {
+	debug(p)
+	defer debug(p)
+
 	pos := p.curr_token.pos
 	rule := ast_new(p.ctx.workspace, pos, Ast_Css_Rule)
 	rule.elem_selector = elem_selector
@@ -1162,7 +1224,7 @@ parse_css_parameter :: proc(p: ^Parser) -> ^Ast_Css_Parameter {
 		param.default_value = parse_primary_expr(p)
 	}
 
-	if peek_token(p, .At) {
+	if peek_token(p, .Quote) {
 		param.tag = parse_css_parameter_tag(p)
 	}
 
@@ -1239,7 +1301,7 @@ parse_css_value_slash :: proc(p: ^Parser) -> ^Ast_Expr {
 	item := parse_css_value_comma(p)
 	append(&group.terms, item)
 
-	for allow_token(p, .Quo) {
+	for allow_token(p, .Slash_F) {
 		item = parse_css_value_comma(p)
 		append(&group.terms, item)
 	}
@@ -1318,7 +1380,7 @@ parse_factor_expr :: proc(p: ^Parser) -> ^Ast_Expr {
 	pos := p.curr_token.pos
 	lhs := parse_unary_expr(p)
 
-	for allow_token(p, .Mul) || allow_token(p, .Quo) {
+	for allow_token(p, .Mul) || allow_token(p, .Slash_F) {
 		op := p.prev_token
 		rhs := parse_unary_expr(p)
 
@@ -1473,7 +1535,7 @@ parse_tag :: proc(p: ^Parser) -> ^Ast_Tag {
 	debug(p)
 	defer debug(p, end = true)
 
-	at := expect_token(p, .At)
+	at := expect_token(p, .Quote)
 	open := expect_token(p, .Paren_Open)
 	tag := ast_new(work, at.pos, Ast_Tag)
 

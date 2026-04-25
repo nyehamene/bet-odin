@@ -1,11 +1,6 @@
 bar :: import("github.com/example/bar")
 
-Tag :: enum {
-  div
-}
-
-Heading :: bar.Heading
-p       :: bar.Tag.p
+p :: Tag.p
 
 Foo :: component {
   title:       string

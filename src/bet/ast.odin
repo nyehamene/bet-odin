@@ -276,7 +276,7 @@ Ast_Cond_Element_Branch :: struct {
 Ast_Component_Element :: struct {
 	using base:    Ast_Element,
 	model:         Maybe(^Ast_Expr),
-	tag:           ^Ast_Ident,
+	tag:           ^Ast_Expr,
 	attributes:    [dynamic]^Ast_Element_Attribute_List,
 	children:      [dynamic]^Ast_Element,
 	inline_styles: [dynamic]^Ast_Css_Rule,

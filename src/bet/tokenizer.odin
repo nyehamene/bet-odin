@@ -70,8 +70,15 @@ get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: Token) {
 		token.kind = .Semicolon
 		t.insert_semicolon = false
 
+	case '\'':
+		token.kind = .Quote
+		if is_alpha(t.ch) {
+			token.kind = .Keyword
+			tokenizer_skip_idents(t)
+		}
+
 	case '/':
-		token.kind = .Quo
+		token.kind = .Slash_F
 		if t.ch == '/' {
 			// skip comment
 			for t.offset < len(t.data) {
@@ -268,7 +275,8 @@ get_token :: proc(t: ^Tokenizer, loc := #caller_location) -> (token: Token) {
 	     .Color_Hex,
 	     .True,
 	     .False,
-	     .Important:
+	     .Important,
+	     .Keyword:
 		t.insert_semicolon = true && t.auto_semicolon_insertion
 
 	case .String_Line, .String_Line_Template:
