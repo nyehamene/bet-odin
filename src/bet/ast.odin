@@ -4,11 +4,6 @@ import "base:intrinsics"
 import "base:runtime"
 import "core:mem/virtual"
 
-@(rodata)
-inferred_type := Ast_Ident {
-	token = Token{text = "<infer_type>"},
-}
-
 @(require_results)
 ast_allocator :: proc(w: ^Workspace) -> runtime.Allocator {
 	return virtual.arena_allocator(&w.arena)
@@ -27,20 +22,19 @@ ast_new :: proc(w: ^Workspace, pos: Pos, $T: typeid, loc := #caller_location) ->
 
 Ast_Var_Mut :: struct {
 	using _: Ast_Var,
-	type:  Ast_Type,
-	ident: ^Ast_Ident,
-	expr:  ^Ast_Expr,
+	ident:   ^Ast_Ident,
+	expr:    Maybe(^Ast_Expr),
 }
 
 Ast_Var_Immut :: struct {
 	using _: Ast_Var,
-	type:  Ast_Type,
-	ident: ^Ast_Ident,
-	expr:  ^Ast_Expr,
+	ident:   ^Ast_Ident,
+	expr:    ^Ast_Expr,
 }
 
 Ast_Var :: struct {
 	pos:     Pos,
+	type:    Maybe(Ast_Type),
 	variant: union #shared_nil {
 		^Ast_Var_Mut,
 		^Ast_Var_Immut,
@@ -53,16 +47,26 @@ Ast_Doc :: struct {
 	text:  ^Ast_Literal_Sequence,
 }
 
-Ast_Stmt :: struct {
-	pos:     Pos,
-	variant: union #shared_nil {
-		^Ast_Expr_Stmt,
-	},
+Ast_Import :: struct {
+	pos:   Pos,
+	type:  Maybe(Ast_Type), // needed by the formatter
+	ident: ^Ast_Ident,
+	path:  Token,
 }
 
-Ast_Expr_Stmt :: struct {
-	using base: Ast_Stmt,
-	expr:       ^Ast_Expr,
+Ast_Include :: struct {
+	pos:  Pos,
+	path: Token,
+}
+
+Ast_Require :: struct {
+	pos:  Pos,
+	path: Token,
+}
+
+Ast_Stmt :: struct {
+	pos:  Pos,
+	expr: ^Ast_Expr,
 }
 
 Ast_Expr :: struct {
@@ -90,10 +94,19 @@ Ast_Expr :: struct {
 	},
 }
 
+Ast_Type_Builtin :: enum {
+	None,
+	Import,
+	// Require,
+	// Include,
+	// Package,
+}
+
 Ast_Type :: union #shared_nil {
 	^Ast_Ident,
 	^Ast_Type_Slice,
 	^Ast_Type_Map,
+	Ast_Type_Builtin,
 }
 
 Ast_Type_Slice :: struct {
@@ -180,7 +193,6 @@ Ast_Call :: struct {
 	using base: Ast_Expr,
 	callee:     ^Ast_Expr,
 	arguments:  [dynamic]^Ast_Call_Arg,
-	builtin:    bool,
 }
 
 Ast_Call_Arg :: struct {
@@ -196,30 +208,30 @@ Ast_Component_Literal :: struct {
 }
 
 Ast_Field_Mut :: struct {
-	pos:           Pos,
-	type:          Ast_Type,
-	ident:         ^Ast_Ident,
-	default_value: ^Ast_Expr,
-	tag:           ^Ast_Tag,
+	using _: Ast_Field,
+	ident:   ^Ast_Ident,
 }
 
 Ast_Field_Immut :: struct {
-	pos:           Pos,
-	type:          Ast_Type,
-	ident:         ^Ast_Ident,
-	default_value: ^Ast_Expr,
-	tag:           ^Ast_Tag,
+	using _: Ast_Field,
+	ident:   ^Ast_Ident,
 }
 
 Ast_Field :: struct {
-	pos:     Pos,
-	variant: union #shared_nil {
+	pos:           Pos,
+	type:          Maybe(Ast_Type),
+	tag:           Maybe(^Ast_Tag),
+	default_value: Maybe(^Ast_Expr),
+	variant:       union #shared_nil {
 		^Ast_Field_Mut,
 		^Ast_Field_Immut,
 	},
 }
 
-Ast_Tag :: distinct Ast_Call
+Ast_Tag :: struct {
+	pos:       Pos,
+	arguments: [dynamic]^Ast_Call_Arg,
+}
 
 Ast_Enum_Literal :: struct {
 	using base: Ast_Expr,
@@ -348,7 +360,7 @@ Ast_Css_Rule_Nested :: struct {
 
 Ast_Css_Parameter :: struct {
 	pos:           Pos,
-	type:          Ast_Type,
+	type:          Maybe(Ast_Type),
 	ident:         ^Ast_Ident,
 	default_value: ^Ast_Expr,
 	tag:           ^Ast_Css_Parameter_Tag,
@@ -389,5 +401,17 @@ Css_Value_Separator :: enum {
 	Space,
 	Slash,
 	Comma,
+}
+
+Api_Visibility :: enum {
+	Public,
+	File,
+	Package,
+}
+
+Ast_Api_Decl :: struct {
+	pos:        Pos,
+	ident:      ^Ast_Ident,
+	visibility: Api_Visibility,
 }
 

@@ -8,11 +8,15 @@ Module_Kind :: enum {
 }
 
 Module :: struct {
-	using _:        Context,
-	kind:           Module_Kind,
-	decls:          [dynamic]^Ast_Var,
-	docs:           [dynamic]^Ast_Doc,
-	stmts:          [dynamic]^Ast_Stmt,
-	pkg:            ^Package,
+	using _:   Context,
+	kind:      Module_Kind,
+	docs:      [dynamic]^Ast_Doc,
+	imports:   [dynamic]^Ast_Import,
+	includes:  [dynamic]^Ast_Include,
+	requires:  [dynamic]^Ast_Require,
+	api_decls: [dynamic]^Ast_Api_Decl,
+	decls:     [dynamic]^Ast_Var,
+	stmts:     [dynamic]^Ast_Stmt,
+	pkg:       ^Package,
 }
 

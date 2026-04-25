@@ -84,6 +84,11 @@ Token_Kind :: enum u8 {
 	Cond,
 	Important,
 	Calc,
+	Import,
+	Require,
+	Include,
+	Public,
+	Private,
 
 	_keyword_end,
 }
@@ -157,6 +162,16 @@ token_kind_string := [Token_Kind]string{
 	.Cond = "cond",
 	.Important = "important",
 	.Calc = "calc",
+	.Import = "import",
+	.Require = "require",
+	.Include = "include",
+	.Public = "public",
+	.Private = "private",
 }
 // odinfmt: enable
+
+get_path_from_string :: proc(t: Token) -> string {
+	text := t.text
+	return text[1:len(text) - 1]
+}
 

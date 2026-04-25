@@ -8,7 +8,6 @@ Workspace :: struct {
 	arena:           virtual.Arena,
 	packages:        [dynamic]^Package,
 	modules:         [dynamic]^Module,
-	include_paths:   [dynamic]string,
 	descriptor:      Maybe(^Module),
 	error_syntax:    Error_Handler,
 	version:         string,

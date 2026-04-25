@@ -1,4 +1,4 @@
-bar :: (@import "github.com/example/bar")
+bar :: import("github.com/example/bar")
 
 Tag :: enum {
   div

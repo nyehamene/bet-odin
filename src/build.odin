@@ -93,8 +93,9 @@ build_workspace :: proc(ctx: ^Build_Context, path: string, loc := #caller_locati
 	bet.parser_init(&p, work_module, string(work_data)) or_return
 	bet.parse_work(&p, work_module)
 
-	for include_path in work_module.workspace.include_paths {
-		pkg_path, err_path := filepath.join({path, include_path}, bet.ast_allocator(work))
+	for incl in work_module.includes {
+		incl_path := bet.get_path_from_string(incl.path)
+		pkg_path, err_path := filepath.join({path, incl_path}, bet.ast_allocator(work))
 
 		if err_path != nil {
 			log.debug("path error", err_path)

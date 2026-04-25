@@ -1,2 +1,2 @@
-Name    :: (@package "github.com/example/bar")
-Version :: (@version "1.0.0")
+Package :: "github.com/example/bar"
+Version :: "1.0.0"

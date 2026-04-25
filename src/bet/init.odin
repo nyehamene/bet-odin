@@ -56,7 +56,6 @@ workspace_init :: proc(w: ^Workspace, error_syntax: Error_Handler) -> Error {
 	assert(w != nil)
 	w.packages.allocator = ast_allocator(w)
 	w.modules.allocator = ast_allocator(w)
-	w.include_paths.allocator = ast_allocator(w)
 	w.error_syntax = error_syntax
 	return nil
 }
@@ -83,23 +82,11 @@ module_init :: proc(
 	assert(w != nil)
 	assert(w.error_syntax != nil)
 
-	decls: [dynamic]^Ast_Var
-	decls.allocator = ast_allocator(w)
-
-	docs: [dynamic]^Ast_Doc
-	docs.allocator = ast_allocator(w)
-
-	stmts: [dynamic]^Ast_Stmt
-	stmts.allocator = ast_allocator(w)
-
 	name := filepath.base(filename)
 
 	m^ = Module {
 		workspace       = w,
 		kind            = Module_Kind.Normal,
-		decls           = decls,
-		docs            = docs,
-		stmts           = stmts,
 		stdout          = stdout,
 		stderr          = stderr,
 		allow_component = true,
@@ -108,6 +95,16 @@ module_init :: proc(
 		name            = name,
 		pkg             = p,
 	}
+
+	allocator := ast_allocator(w)
+
+	m.docs.allocator = allocator
+	m.imports.allocator = allocator
+	m.includes.allocator = allocator
+	m.requires.allocator = allocator
+	m.api_decls.allocator = allocator
+	m.decls.allocator = allocator
+	m.stmts.allocator = allocator
 	return nil
 }
 

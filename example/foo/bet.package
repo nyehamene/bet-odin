@@ -1,4 +1,4 @@
-Name    :: (@name "github.com/example/foo")
-Version :: (@version "1.0.0")
+Package :: "github.com/example/foo"
+Version :: "1.0.0"
 
-(@require "github.com/example/bar")
+require("github.com/example/bar")

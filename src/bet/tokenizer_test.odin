@@ -109,6 +109,11 @@ test_tokenizer_keywords :: proc(t: ^testing.T) {
 		Test_Case{expected = .Css, data = "css"},
 		Test_Case{expected = .True, data = "true"},
 		Test_Case{expected = .False, data = "false"},
+		Test_Case{expected = .Import, data = "import"},
+		Test_Case{expected = .Require, data = "require"},
+		Test_Case{expected = .Include, data = "include"},
+		Test_Case{expected = .Public, data = "public"},
+		Test_Case{expected = .Private, data = "private"},
 	}
 
 	w, ctx := test_tokenizer_context_new()

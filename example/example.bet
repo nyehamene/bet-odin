@@ -1,6 +1,6 @@
-html :: (@import "html")
-foo  :: (@import "github.com/example/foo")
-bar  :: (@import "github.com/example/bar")
+html :: import("html")
+foo  :: import("github.com/example/foo")
+bar  :: import("github.com/example/bar")
 
 p       :: html.p
 div     :: html.div
@@ -28,9 +28,9 @@ Page :: component {
 	state:        State
 	error:        Bool
 	container:    Tag    : html.Tag.div
-	title:        String = "My Fancy Component"     (@def "--title")
-	bg_color:     Color  = #ffffff                  (@def "--bg-color")
-	border_color: Color  = (rgb 255, 127, 227, 0.5) (@def "--border-color")
+	title:        String = "My Fancy Component"     @("--title")
+	bg_color:     Color  = #ffffff                  @("--bg-color")
+	border_color: Color  = (rgb 255, 127, 227, 0.5) @("--border-color")
 	color:        Color  = (html.rgb red=255, green=127, blue=227, alpha=0.5)
 
     (container {style: (Page)}
@@ -113,8 +113,8 @@ Page :: css {
 }
 
 Heading :: css(
-	bg_color:     Color = #ffffff (@def --bg-color, --_bg-color),
-	border_color: Color = #0088ff (@def --border-color),
+	bg_color:     Color = #ffffff @(--bg-color, --_bg-color),
+	border_color: Color = #0088ff @(--border-color),
 ) {
 	text-align: center;
 	font-size: 2.5em;
